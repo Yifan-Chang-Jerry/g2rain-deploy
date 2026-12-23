@@ -18,6 +18,8 @@ project:
     compose:
       - Docker Compose V2
   entrypoints:
+    release: ./full.sh up
+    console: ./full.sh console
     initialize: ./init-once.sh
     start: ./start.sh
     stop: ./stop.sh
@@ -28,21 +30,32 @@ project:
     serviceExtensions: service_config.d/*.conf
     businessExtensions: business.d/*.yml
     composeV2: compose.yaml
+    releaseOverlay: full/compose.yaml
+    releaseState: .g2rain-full/
   validation:
     observedAt: 2026-12-23
     shellSyntax:
       status: passed
-      filesChecked: 10
     composeV2:
       baseStatus: passed
       mergedStatus: passed
       baseServices: 16
       mergedServices: 27
+      releaseServices: 29
+      consoleServices: 27
       businessFragments: 6
       auditEnvironment: passed
     runtimeDeployment: not-run
+    releaseRuntime:
+      context: default
+      storageDriver: vfs
+      imageLayout: shared-layers-for-cloud-test
+      healthyServices: 29
+      externalModelInference: not-run
+      businessDataMigration: not-run
   documentation:
     entry: docs/index.md
+    release: docs/operations/full-platform.md
     topology: docs/architecture/topology.md
     commands: docs/operations/commands.md
     security: docs/security/secrets-and-data.md

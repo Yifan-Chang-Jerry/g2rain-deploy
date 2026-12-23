@@ -1,0 +1,16 @@
+g2rain:
+  knowledge:
+    embedding:
+      url: http://g2rain-model-nexus:8080/v1/embeddings
+      model-name: Qwen3-Embedding-8B
+      dimension: 4096
+      encoding-format: float
+    milvus:
+      uri: http://milvus:19530
+    answer:
+      url: http://g2rain-model-nexus:8080/v1/chat/completions
+      model-name: Qwen3-8B-BW
+    rerank:
+      enabled: false
+      url: http://g2rain-model-nexus:8080/v1/rerank
+      model-name: bge-reranker-v2-m3

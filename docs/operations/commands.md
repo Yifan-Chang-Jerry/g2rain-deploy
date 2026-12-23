@@ -1,5 +1,9 @@
 # 命令参考
 
+## 发布镜像部署
+
+`./full.sh up` 启动 29 个服务，`./full.sh console` 启动不含文档解析和向量库的 27 个服务。使用 `./full.sh ps` 查看状态、`./full.sh stop` 停止。详见[部署说明](full-platform.md)。以下命令用于源码部署。
+
 ## 初始化
 
 ```shell

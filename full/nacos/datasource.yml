@@ -1,0 +1,9 @@
+  datasource:
+    url: jdbc:mysql://mysql:3306/__DATABASE__?useUnicode=true&characterEncoding=utf-8&useSSL=true&zeroDateTimeBehavior=convertToNull&serverTimezone=GMT%2B8
+    username: g2rain
+    password: __MYSQL_PASSWORD__
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      minimum-idle: 1
+      maximum-pool-size: 10
+      connection-test-query: select 1

@@ -1,0 +1,13 @@
+g2rain:
+  iam:
+    base-url: https://__AUTHORITY__
+    auth-policy:
+      default:
+        login-methods:
+          - PASSWORD
+        allow-register: false
+      applications:
+        g2rain-admin-shell:
+          login-methods:
+            - PASSWORD
+          allow-register: false

@@ -4,6 +4,7 @@
 
 ## 导航
 
+- [完整版控制台部署与旧版切换](operations/full-platform.md)
 - [项目元数据](project.yaml)
 - [本地工程基线](architecture/local-baseline.md)
 - [架构与职责](architecture/overview.md)
@@ -27,3 +28,5 @@
 ## 当前验证
 
 在仓库根目录执行 `./scripts/check-compose.sh`。Docker Compose V2 解析 `compose.yaml` 得到 16 个服务，默认合并 6 个业务片段后共 27 个服务。检查包括 Kafka 地址和两个独立审计开关的默认值、空值与覆盖值。容器健康、实际镜像和数据库写入需按[验证策略](development/testing.md)另行验收。
+
+同一检查也覆盖发布镜像下的 29 服务和 27 服务模式、内部端口隔离、新增前端路由、依赖关系及签名目录。

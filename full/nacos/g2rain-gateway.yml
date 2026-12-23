@@ -1,0 +1,8 @@
+gateway-white-list:
+  global:
+    exact-paths:
+      - /infra/locale_setting/code_name_map
+      - /infra/i18n_message/locale
+      - /favicon.ico
+    pattern-paths:
+      - /*/v3/api-docs/**
