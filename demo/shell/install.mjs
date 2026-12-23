@@ -1,11 +1,11 @@
-// Adapt only the pinned shell's loaded menus, authenticated router and native tab panes.
+// Adapt the pinned shell's branding, loaded menus, authenticated router and native tab panes.
 // Fail on unexpected upstream changes instead of silently producing a partial integration.
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = process.argv[2]
 function adapt(path, changes) {
-  const file = join(root, 'src', path)
+  const file = path === 'index.html' ? join(root, path) : join(root, 'src', path)
   let source = readFileSync(file, 'utf8')
   for (const [anchor, replacement] of changes) {
     if (source.split(anchor).length !== 2)
@@ -18,6 +18,26 @@ copyFileSync('src/pages.ts', join(root, 'src/platform/studio-pages.ts'))
 copyFileSync('shell/studio.ts', join(root, 'src/platform/studio.ts'))
 copyFileSync('shell/StudioFrame.vue', join(root, 'src/shell/pages/StudioFrame.vue'))
 
+for (const asset of ['brand.ts', 'china-telecom.png']) {
+  copyFileSync(join('src', asset), join(root, 'src/assets/brand', asset))
+}
+adapt('index.html', [
+  ['<link rel="icon" type="image/png" href="/favicon.png" />', '<link rel="icon" href="data:," />'],
+])
+adapt('shell/layout/Header.vue', [
+  [
+    "import logoHeader from '@/assets/brand/logo-header.png';",
+    "import logoHeader from '@/assets/brand/brand';",
+  ],
+  [`:alt="$t('MS_HDR_LOGO', '谷雨开源SaaS平台')"`, 'alt="中国电信 China Telecom"'],
+  [
+    'height: 36px;',
+    `height: 40px;
+  background: #fff;
+  border-radius: 3px;
+  box-shadow: 0 0 0 4px #fff;`,
+  ],
+])
 adapt('platform/studio.ts', [["'../src/pages.ts'", "'./studio-pages'"]])
 adapt('runtime/boot/page.boot.ts', [
   [

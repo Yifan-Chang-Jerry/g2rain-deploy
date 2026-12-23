@@ -1,5 +1,21 @@
 import { expect, test } from '@playwright/test'
 
+test('use the full China Telecom logo and keep its symbol in the compact sidebar', async ({ page }) => {
+  await page.goto('/#ontology')
+  const brand = page.getByRole('link', { name: '中国电信控制台' })
+  const logo = brand.getByRole('img', { name: '中国电信 China Telecom' })
+  await expect(logo).toBeVisible()
+  const ratio = () => logo.evaluate((img) => img.clientWidth / img.clientHeight)
+  await expect(logo).toHaveJSProperty('naturalWidth', 500)
+  expect(await ratio()).toBeCloseTo(500 / 144, 1)
+  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', /^data:image\/svg\+xml,/)
+  await page.getByRole('button', { name: '收起侧栏' }).click()
+  expect(await ratio()).toBeCloseTo(1, 1)
+  await expect(logo).toHaveCSS('object-position', '0% 50%')
+  await brand.click()
+  await expect(page).toHaveURL(/#workflow$/)
+})
+
 test('offline navigation uses expandable business groups, including compact and mobile navigation', async ({
   page,
 }) => {
@@ -10,7 +26,7 @@ test('offline navigation uses expandable business groups, including compact and 
   await expect(nav.getByRole('button')).toHaveText(['模型管理', '本体建模', '知识库管理', '智能体管理'])
   for (const [name, children] of [
     ['模型管理', ['模型微调']],
-    ['本体建模', ['本体图谱', '实体与关系', '智能体辅助构建本体']],
+    ['本体建模', ['本体图谱', '实体与关系', '智能构建']],
     ['知识库管理', ['知识脱敏']],
     ['智能体管理', ['工作流编排']],
   ] as const) {
@@ -65,7 +81,7 @@ test('the assistant, ontology graph and schema edit a single model and version h
   await page.getByLabel('实体名称').fill('开户行')
   await button('保存实体').click()
   await navigate('模型微调')
-  await navigate('智能体辅助构建本体')
+  await navigate('智能构建')
   await expect(button('编辑实体 开户行')).toBeVisible()
   await expect(page.locator('.assistant')).toBeVisible()
   await page.getByTitle('版本记录').click()
@@ -95,7 +111,7 @@ test('switching ontology tabs via the sandbox URL keeps the changes in memory', 
   await expect(frame.locator('.ontology-list tbody tr')).toHaveCount(9)
   await switchTo('ontology-graph', '本体图谱')
   await expect(frame.locator('.graph-rel')).toHaveCount(11)
-  await switchTo('ontology', '智能体辅助构建本体')
+  await switchTo('ontology', '智能构建')
   await expect(frame.getByText('9 个实体', { exact: true })).toBeVisible()
   await expect(frame.getByRole('navigation')).toHaveCount(0)
   expect((await page.context().storageState({ indexedDB: true })).origins).toEqual([])

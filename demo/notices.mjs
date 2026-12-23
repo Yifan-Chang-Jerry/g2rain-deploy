@@ -9,7 +9,7 @@ for (const name of ['@e965/xlsx', 'cfb', 'adler-32', 'crc-32', 'pdfjs-dist']) {
   licenses.push({ name, identifier, version, text: text(root + 'LICENSE') })
 }
 const notices = [
-  'G2rain AI Studio Demo · G2rain logo from g2rain/g2rain-main-shell, revision f9668f61.',
+  'G2rain AI Studio Demo · The China Telecom logo belongs to its respective owner.',
   text('../LICENSE'),
   'Adobe CMaps in PDF.js',
   text('node_modules/pdfjs-dist/cmaps/LICENSE'),

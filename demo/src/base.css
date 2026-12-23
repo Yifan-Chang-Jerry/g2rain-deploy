@@ -261,34 +261,15 @@ hr {
 }
 .brand {
   display: flex;
-  gap: 7px;
   align-items: center;
   padding: 0 11px;
   height: 74px;
   flex-shrink: 0;
 }
 .brand img {
-  width: 31px;
-  height: 34px;
-  object-fit: contain;
-}
-.brand strong {
-  font:
-    700 24px/1.15 'Segoe UI',
-    sans-serif;
-  letter-spacing: -1.3px;
-  color: #193e93;
-}
-.brand span {
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 18px;
-  align-self: center;
-  padding: 0 5px;
-  color: var(--blue);
-  background: var(--blue-bg);
-  border-radius: 5px;
-  margin-top: 3px;
+  width: 156px;
+  max-width: 100%;
+  height: auto;
 }
 .workspace-label {
   display: flex;
@@ -443,12 +424,16 @@ hr {
   .compact .brand {
     height: 74px;
   }
+  .compact .brand img {
+    width: 37px;
+    height: 36px;
+    object-fit: cover;
+    object-position: left center;
+  }
   .compact .nav-group[aria-expanded='false'] + .nav-items {
     display: block;
   }
   .compact .sidebar nav span,
-  .compact .brand strong,
-  .compact .brand span,
   .compact .nav-group,
   .compact .workspace-label > div,
   .compact .guide-link span,

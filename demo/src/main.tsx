@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
 import './base.css'
-import logo from './g2rain.png'
+import logo from './brand'
 import { groups, pages, titles, workspace, type Page, type Route } from './pages'
 import { Dialog, IconButton, NavContext, ToastProvider } from './ui'
 import Workflow from './workflow/Workflow'
@@ -163,10 +163,8 @@ function App() {
               <button className="nav-scrim" aria-label="收起菜单" onClick={() => setOpen(false)} />
             )}
             <aside className="sidebar">
-              <a href="#workflow" className="brand" aria-label="谷雨 G2rain 控制台">
-                <img src={logo} alt="" />
-                <strong>g2rain</strong>
-                <span>AI</span>
+              <a href="#workflow" className="brand" aria-label="中国电信控制台">
+                <img src={logo} width="500" height="144" alt="中国电信 China Telecom" />
               </a>
               <div className="workspace-label">
                 <span>
