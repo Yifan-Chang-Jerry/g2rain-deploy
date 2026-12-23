@@ -17,10 +17,12 @@ docker context show
 
 | 命令 | 作用 |
 | --- | --- |
-| `./full.sh check` | 仅解析两套配置，不生成凭据，不操作 Docker 服务 |
+| `./full.sh check` | 仅解析完整、控制台及各自的演示覆盖配置，不生成凭据，不操作 Docker 服务 |
 | `./full.sh prepare` | 生成本机凭据、证书、签名密钥和首次建库文件，重复执行会复用它们 |
 | `./full.sh up` | 准备并启动 29 个服务，等待健康检查通过 |
 | `./full.sh console` | 新装只启动 27 个服务，保留所有管理页面，跳过 Docling 和 Milvus |
+| `./full.sh demo` | 为运行中的控制台构建并启用 [AI 工作台演示](ai-studio.md) |
+| `./full.sh demo-off` | 恢复镜像原有的前端资源，仅重建主应用壳 |
 | `./full.sh ps` | 查看容器和健康状态 |
 | `./full.sh logs g2rain-knowledge` | 查看指定服务的最近 120 行日志 |
 | `./full.sh stop` | 停止本项目服务并保留数据和密钥 |

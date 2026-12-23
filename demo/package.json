@@ -1,0 +1,40 @@
+{
+  "name": "g2rain-ai-studio-demo",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node notices.mjs",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "test:browser": "playwright test",
+    "shell": "bash shell/build.sh",
+    "format": "prettier --write \"src/**/*.{tsx,ts,css}\" \"test/*.{mjs,ts}\" \"*.ts\" \"*.mjs\" \"shell/*.{ts,vue,mjs}\"",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@e965/xlsx": "^0.20.3",
+    "@xyflow/react": "^12.12.1",
+    "cfb": "1.2",
+    "fflate": "^0.8.4",
+    "lucide-react": "^0.577.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "prettier": "3.8",
+    "typescript": "5.9",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

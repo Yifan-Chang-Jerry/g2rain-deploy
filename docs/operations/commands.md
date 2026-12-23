@@ -1,5 +1,9 @@
 # 命令参考
 
+## AI 工作台
+
+`./demo.sh` 构建离线单文件，`./demo.sh shell` 额外构建主应用静态资源。对于已运行的发布版控制台，`./full.sh demo` 构建并启用演示菜单，`./full.sh demo-off` 恢复。切换只重建主应用前端，详见[AI 工作台演示](ai-studio.md)。
+
 ## 发布镜像部署
 
 `./full.sh up` 启动 29 个服务，`./full.sh console` 启动不含文档解析和向量库的 27 个服务。使用 `./full.sh ps` 查看状态、`./full.sh stop` 停止。详见[部署说明](full-platform.md)。以下命令用于源码部署。

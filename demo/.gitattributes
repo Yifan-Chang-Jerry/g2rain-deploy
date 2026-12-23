@@ -1,0 +1,7 @@
+# Preserve document bytes across checkouts, including PDF cross-reference offsets.
+examples/*.pdf binary
+examples/*.docx binary
+examples/*.xlsx binary
+examples/*.ofd binary
+examples/*.txt text eol=lf
+shell/*.sh text eol=lf

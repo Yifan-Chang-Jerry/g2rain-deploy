@@ -8,7 +8,7 @@ unset G2RAIN_BUSINESS_NAMES SPRING_KAFKA_BOOTSTRAP_SERVERS SPRING_KAFKA_ENABLED 
 g2rain_check_compose
 command -v jq >/dev/null || { echo '验证 Compose JSON 需要 jq' >&2; exit 1; }
 
-for f in *.sh *.inc config/*.sh scripts/*.sh services.conf service_config.d/*.conf; do
+for f in *.sh *.inc config/*.sh scripts/*.sh demo/shell/*.sh services.conf service_config.d/*.conf; do
   [[ -f "$f" ]] || continue
   bash -n "$f"
 done
@@ -93,5 +93,14 @@ release_model -f full/console.yaml | jq -e '
   (.services | has("milvus") or has("docling-serve") | not) and
   (.services["g2rain-knowledge"].depends_on | has("milvus") or has("docling-serve") | not)
 ' >/dev/null || { echo "控制台模式的依赖配置异常" >&2; exit 1; }
+release_model -f demo/compose.yaml | jq -e '
+  (.services | length) == 29 and
+  (.services["g2rain-main-shell"].volumes as $v |
+    ($v | any(.target == "/usr/local/openresty/nginx/lua/keys" and .read_only)) and
+    ([$v[] | select(.target | startswith("/usr/local/openresty/nginx/html/"))] as $assets |
+      ($assets | length) == 3 and
+      all($assets[]; .type == "bind" and .read_only and (.bind.create_host_path != true)))) and
+  ([.services[].ports[]? | [.host_ip, .target]] == [["127.0.0.1",443]])
+' >/dev/null || { echo "演示控制台应只增加三个只读静态挂载" >&2; exit 1; }
 for f in full/milvus/*.sh; do sh -n "$f"; done
 echo "发布镜像配置检查通过，完整部署 29 个服务，控制台模式 27 个服务"

@@ -18,6 +18,8 @@ project:
     compose:
       - Docker Compose V2
   entrypoints:
+    offlineDemo: ./demo.sh
+    studio: ./full.sh demo
     release: ./full.sh up
     console: ./full.sh console
     initialize: ./init-once.sh
@@ -31,6 +33,7 @@ project:
     businessExtensions: business.d/*.yml
     composeV2: compose.yaml
     releaseOverlay: full/compose.yaml
+    studioOverlay: demo/compose.yaml
     releaseState: .g2rain-full/
   validation:
     observedAt: 2026-12-23
@@ -56,6 +59,7 @@ project:
   documentation:
     entry: docs/index.md
     release: docs/operations/full-platform.md
+    studio: docs/operations/ai-studio.md
     topology: docs/architecture/topology.md
     commands: docs/operations/commands.md
     security: docs/security/secrets-and-data.md
