@@ -14,6 +14,21 @@ G2rain 平台标准化部署与环境编排仓库，负责基础设施、后端�
 
 [工程文档](docs/index.md) · [官网](https://www.g2rain.com) · [Issues](https://github.com/g2rain/g2rain/issues) · [Discussions](https://github.com/g2rain/g2rain/discussions)
 
+## 启动带智能体和知识库的控制台
+
+在仓库根目录运行以下命令，首次启动自动准备数据库、证书和独立的签名密钥。
+
+```sh
+./full.sh check
+./full.sh up
+```
+
+打开 [控制台首页](https://localhost:10443/main/home)，账号为 `admin`，初始密码见本机 `.g2rain-full/admin-password`。默认仅本机可访问，首次使用自签名证书。
+
+完整部署使用发布镜像启动 29 个服务。只需查看管理页面时可直接运行 `./full.sh console`，跳过文档解析和向量服务。平台管理员可见 15 个一级入口，包括智能体、知识库、模型、工具和会话管理。真实推理需要配置模型服务。
+
+[安装条件、可用菜单和旧版切换说明](docs/operations/full-platform.md)。本模式使用独立数据卷，保留原有数据，不自动迁移。下文中的 `init-once.sh`、`start.sh` 和 `update.sh` 属于原有源码部署流程。
+
 ## 目录
 
 - [项目简介](#项目简介)

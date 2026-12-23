@@ -1,5 +1,9 @@
 # 部署拓扑
 
+## 发布镜像部署
+
+`./full.sh up` 在下述 16 个基础服务和 11 个扩展服务上合并 `full/compose.yaml`，加上 `g2rain-agent-app` 与 `g2rain-knowledge-app`。共 29 个服务，只有 Nginx 公开本机 HTTPS 端口。Gateway 会等到 Basis 和 Infra 健康后再加载路由。两个知识库依赖分别检查 Docling 的健康接口和 Milvus 的集合与业务账号初始化结果。独立卷、凭据和启动命令见[完整版部署](../operations/full-platform.md)。
+
 ## 基础主编排
 
 根目录 `compose.yaml` 包含 16 个服务：MySQL、Redis、Nacos、Kafka、Nginx、Gateway，以及 Infra、Basis、IAM、Department、Member 五个后端和 Main Shell、Infra App、Manager App、Department App、Member App 五个前端应用。

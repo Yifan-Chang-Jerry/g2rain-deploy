@@ -61,3 +61,37 @@ fi
 base_count=$("${base[@]}" config --services | wc -l)
 merged_count=$(merged | jq -e '.services | length')
 echo "检查通过，主配置 $base_count 个服务，合并后 $merged_count 个服务"
+
+# 发布镜像路径复用相同的 Compose 基础和 Kafka 开关，但不复用源码部署的私钥和数据。
+./full.sh check
+release_model() {
+  NACOS_USER_PASSWORD=check MILVUS_BOOTSTRAP_TOKEN=root:check MILVUS_TOKEN=knowledge:check CHAT_ENTRY=check FULL_BIND=127.0.0.1 \
+    G2RAIN_BUSINESS_NAMES="g2rain-admin-shell g2rain-agent g2rain-chat-shell g2rain-cms g2rain-knowledge g2rain-model" \
+    g2rain_dc --env-file env.example -f full/compose.yaml "$@" config --format json
+}
+release_model | check_audit kafka:9092 true true
+release_model | jq -e --arg root "$COMPOSE_DEPLOY_ROOT/" '
+  .services as $s |
+  ($s | length) == 29 and
+  ([ $s[].ports[]? | [.host_ip, .target] ] == [["127.0.0.1",443]]) and
+  (all($s[]; .container_name == null)) and
+  (all($s[].volumes[]?; .type != "bind" or
+    (.source | ltrimstr($root) | test("^(config/g2rain-|data/|logs/)") | not))) and
+  ($s.mysql.volumes | any(.target == "/docker-entrypoint-initdb.d" and .read_only)) and
+  ([ $s[] | select(.image | startswith("ghcr.io/g2rain/g2rain-")) ] | length) == 22 and
+  ([ $s[] | select(.environment.APPLICATION_CODE) ] | length) == 10 and
+  ($s["g2rain-gateway"].depends_on["g2rain-basis"].condition == "service_healthy") and
+  ($s["g2rain-agent-app"].environment.CONTEXT_PATH == "/agent") and
+  ($s["g2rain-knowledge-app"].environment.CONTEXT_PATH == "/knowledge") and
+  ($s["g2rain-knowledge"].depends_on.milvus.condition == "service_healthy") and
+  ($s["g2rain-knowledge"].depends_on["docling-serve"].condition == "service_healthy") and
+  ($s["g2rain-knowledge"].environment.MILVUS_BOOTSTRAP_TOKEN == null) and
+  ($s["g2rain-knowledge"].environment.MILVUS_TOKEN == $s.milvus.environment.MILVUS_TOKEN)
+' >/dev/null || { echo "完整部署的服务、凭据、依赖或隔离配置异常" >&2; exit 1; }
+release_model -f full/console.yaml | jq -e '
+  (.services | length) == 27 and
+  (.services | has("milvus") or has("docling-serve") | not) and
+  (.services["g2rain-knowledge"].depends_on | has("milvus") or has("docling-serve") | not)
+' >/dev/null || { echo "控制台模式的依赖配置异常" >&2; exit 1; }
+for f in full/milvus/*.sh; do sh -n "$f"; done
+echo "发布镜像配置检查通过，完整部署 29 个服务，控制台模式 27 个服务"

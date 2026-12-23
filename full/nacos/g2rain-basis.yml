@@ -1,0 +1,4 @@
+g2rain:
+  principal:
+    department:
+      enabled: false

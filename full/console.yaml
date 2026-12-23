@@ -1,0 +1,11 @@
+# 缩减本地联调依赖。知识库页面和元数据接口仍可用，文档解析及向量检索需要完整启动。
+services:
+  docling-serve:
+    profiles: [documents]
+  milvus:
+    profiles: [documents]
+  g2rain-knowledge:
+    depends_on: !override
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      nacos: {condition: service_healthy}

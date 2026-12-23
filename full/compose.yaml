@@ -1,0 +1,372 @@
+# 合并在 compose.yaml 和仓库六个业务片段之后。独立项目、网络、数据和凭据。
+# 路径相对仓库根目录。!override 需要 Compose V2.24.4 或更新版本。
+name: g2rain-full
+
+networks:
+  g2rain-network:
+    ipam: !reset null
+
+volumes:
+  mysql-logs:
+  nacos-data:
+  knowledge-data:
+  milvus-data:
+
+x-java: &java
+  SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+  SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+  SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_USER_PASSWORD:?missing Nacos credentials}
+  SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_USER_PASSWORD}
+  SPRING_CLOUD_NACOS_PASSWORD: ${NACOS_USER_PASSWORD}
+  JAVA_TOOL_OPTIONS: >-
+    -Xms80m -Xmx288m -XX:+UseSerialGC -Xss512k -XX:ActiveProcessorCount=2
+    -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=48m -XX:+ExitOnOutOfMemoryError
+
+x-java-deploy: &java-deploy
+  resources:
+    limits: {memory: 768M, cpus: "1.50"}
+
+x-app-env: &app-env
+  TZ: ${TZ:-Asia/Shanghai}
+  SERVER_PORT: "8080"
+  SSO_BASE_URL: ${PLATFORM_BASE_URL}
+  GATEWAY_HOST: g2rain-gateway
+  GATEWAY_PORT: "8080"
+  IAM_HOST: g2rain-iam
+  IAM_PORT: "8080"
+
+x-app: &app
+  restart: unless-stopped
+  networks: [g2rain-network]
+  depends_on:
+    g2rain-gateway:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD-SHELL", "nc -z 127.0.0.1 8080"]
+    interval: 15s
+    timeout: 10s
+    retries: 20
+    start_period: 120s
+  deploy:
+    resources:
+      limits: {memory: 256M, cpus: "0.50"}
+
+services:
+  mysql:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !override
+      - mysql-data:/var/lib/mysql
+      - mysql-logs:/var/log/mysql
+      - ./.g2rain-full/mysql:/docker-entrypoint-initdb.d:ro
+      - ./full/my.cnf:/etc/mysql/conf.d/my.cnf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysql -h127.0.0.1 -uroot -e 'SELECT 1 FROM nacos.config_info LIMIT 1' >/dev/null"]
+      start_period: 180s
+
+  redis:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !override
+      - redis-data:/data
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?missing Redis credentials}
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+
+  nacos:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !override
+      - nacos-data:/home/nacos/data
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+    deploy:
+      resources:
+        limits: {memory: 1100M, cpus: "1.00"}
+
+  kafka:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      KAFKA_OPTS: -XX:ActiveProcessorCount=2
+    deploy:
+      resources:
+        limits: {memory: 900M, cpus: "1.00"}
+
+  nginx:
+    container_name: !reset null
+    ports: !override
+      - "${FULL_BIND:-127.0.0.1}:${NGINX_HTTPS_PORT:-10443}:443"
+    volumes: !override
+      - ./config/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./config/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./.g2rain-full/tls:/etc/nginx/ssl:ro
+    depends_on:
+      g2rain-main-shell:
+        condition: service_healthy
+      g2rain-iam:
+        condition: service_healthy
+      g2rain-basis:
+        condition: service_healthy
+
+  docling-serve:
+    image: ${DOCLING_IMAGE:-ghcr.io/docling-project/docling-serve-cpu:v1.29.0}
+    container_name: !reset null
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=5)"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+    deploy:
+      resources:
+        limits: {memory: 3G, cpus: "1.50"}
+
+  milvus:
+    container_name: !reset null
+    user: "0:0"
+    security_opt: !reset []
+    entrypoint: ["/tini", "--", "/bin/sh", "/milvus/configs/start-standalone.sh"]
+    command: !reset null
+    volumes: !override
+      - milvus-data:/var/lib/milvus
+      - ./full/milvus/embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+      - ./.g2rain-full/milvus.yaml:/milvus/configs/user.yaml:ro
+      - ./full/milvus/start-standalone.sh:/milvus/configs/start-standalone.sh:ro
+      - ./full/milvus/init-collection.sh:/milvus/configs/init-collection.sh:ro
+      - ./full/milvus/init-knowledge-user.sh:/milvus/configs/init-knowledge-user.sh:ro
+      - ./full/milvus/knowledge-collection.json:/milvus/configs/knowledge-collection.json:ro
+    environment:
+      # Standalone 的子进程经容器私网地址互连，gRPC 不应把这些请求交给宿主机的 HTTP 代理。
+      NO_PROXY: localhost,127.0.0.1,0.0.0.0,milvus,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      MILVUS_TOKEN: ${MILVUS_TOKEN:?missing Milvus credentials}
+      MILVUS_BOOTSTRAP_TOKEN: ${MILVUS_BOOTSTRAP_TOKEN:?missing Milvus bootstrap credentials}
+      KNOWLEDGE_MILVUS_COLLECTION: ${KNOWLEDGE_MILVUS_COLLECTION:-g2rain_knowledge_chunks_qwen_4096_v1}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9091/healthz >/dev/null && test -f /var/lib/milvus/.knowledge-collection-ready"]
+      start_period: 600s
+    deploy:
+      resources:
+        limits: {memory: 2G, cpus: "1.00"}
+
+  g2rain-gateway:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-gateway-webflux:1.0.0
+    # Gateway 首次启用 Netty 之前同步 Basis 的路由表。
+    depends_on:
+      g2rain-basis:
+        condition: service_healthy
+      g2rain-infra:
+        condition: service_healthy
+    ports: !reset []
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-gateway:/logs
+
+  g2rain-iam:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-iam:1.0.0
+    ports: !reset []
+    environment:
+      <<: *java
+      BASE_URL: ${PLATFORM_BASE_URL}
+      G2RAIN_IAM_BASE_URL: ${PLATFORM_BASE_URL}
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-iam:/logs
+
+  g2rain-basis:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-basis:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-basis:/logs
+
+  g2rain-infra:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-infra:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-infra:/logs
+
+  g2rain-department:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-department:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-department:/logs
+
+  g2rain-member:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-member:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-member:/logs
+
+  g2rain-cms:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-cms:1.0.0
+    environment:
+      <<: *java
+      SPRING_PROFILES_ACTIVE: nacos
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-cms:/logs
+
+  g2rain-agent-studio:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-agent-studio:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-agent-studio:/logs
+
+  g2rain-agent-runtime:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-agent-runtime:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-agent-runtime:/logs
+
+  g2rain-model-nexus:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-model-nexus:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-model-nexus:/logs
+
+  g2rain-mcp-registry:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-mcp-registry:1.0.0
+    environment:
+      <<: *java
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-mcp-registry:/logs
+
+  g2rain-knowledge:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-knowledge:1.0.0
+    depends_on:
+      docling-serve:
+        condition: service_healthy
+    environment:
+      <<: *java
+      MILVUS_TOKEN: ${MILVUS_TOKEN}
+      KNOWLEDGE_MILVUS_COLLECTION: ${KNOWLEDGE_MILVUS_COLLECTION:-g2rain_knowledge_chunks_qwen_4096_v1}
+    deploy: *java-deploy
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-knowledge:/logs
+      - knowledge-data:/data/knowledge
+
+  g2rain-main-shell:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-main-shell:1.0.0
+    environment:
+      APPLICATION_CODE: g2rain-main-shell
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-main-shell:/logs
+      - ./.g2rain-full/keys/g2rain-main-shell:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-admin-shell:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-admin-shell:1.0.0
+    environment:
+      APPLICATION_CODE: g2rain-admin-shell
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-admin-shell:/logs
+      - ./.g2rain-full/keys/g2rain-admin-shell:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-chat-shell:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-chat-shell:1.0.0
+    environment:
+      ANONYMOUS_ENTRY_KEY: ${CHAT_ENTRY}
+      APPLICATION_CODE: g2rain-chat-shell
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-chat-shell:/logs
+      - ./.g2rain-full/keys/g2rain-chat-shell:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-infra-app:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-infra-app:1.0.0
+    environment:
+      APPLICATION_CODE: g2rain-infra-app
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-infra-app:/logs
+      - ./.g2rain-full/keys/g2rain-infra-app:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-manager-app:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-manager-app:1.0.0
+    environment:
+      APPLICATION_CODE: g2rain-manager-app
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-manager-app:/logs
+      - ./.g2rain-full/keys/g2rain-manager-app:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-department-app:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-department-app:1.0.0
+    environment:
+      APPLICATION_CODE: g2rain-department-app
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-department-app:/logs
+      - ./.g2rain-full/keys/g2rain-department-app:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-member-app:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-member-app:1.0.0
+    environment:
+      APPLICATION_CODE: g2rain-member-app
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-member-app:/logs
+      - ./.g2rain-full/keys/g2rain-member-app:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-cms-app:
+    container_name: !reset null
+    image: ghcr.io/g2rain/g2rain-cms-app:1.0.0
+    environment:
+      APPLICATION_CODE: g2rain-cms-app
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-cms-app:/logs
+      - ./.g2rain-full/keys/g2rain-cms-app:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-agent-app:
+    <<: *app
+    image: ghcr.io/g2rain/g2rain-agent-app:1.0.0
+    environment:
+      <<: *app-env
+      CONTEXT_PATH: /agent
+      APPLICATION_CODE: g2rain-agent-app
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-agent-app:/logs
+      - ./.g2rain-full/keys/g2rain-agent-app:/usr/local/openresty/nginx/lua/keys:ro
+
+  g2rain-knowledge-app:
+    <<: *app
+    image: ghcr.io/g2rain/g2rain-knowledge-app:1.0.0
+    environment:
+      <<: *app-env
+      CONTEXT_PATH: /knowledge
+      APPLICATION_CODE: g2rain-knowledge-app
+    volumes: !override
+      - ./.g2rain-full/logs/g2rain-knowledge-app:/logs
+      - ./.g2rain-full/keys/g2rain-knowledge-app:/usr/local/openresty/nginx/lua/keys:ro
