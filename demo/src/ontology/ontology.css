@@ -1,0 +1,554 @@
+.ontology-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(335px, 30%, 405px);
+  gap: 17px;
+  min-height: 0;
+  flex: 1;
+  padding: 20px 22px;
+}
+.ontology-card,
+.assistant {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ontology-head {
+  flex: none;
+  position: relative;
+  flex-wrap: wrap;
+  padding: 15px 19px;
+  min-height: 79px;
+  z-index: 3;
+  border-bottom: 1px solid var(--line);
+}
+.ontology-head h2 {
+  font-size: 16px;
+}
+.ontology-head .tag {
+  font-size: 11px;
+  line-height: 18px;
+}
+.ontology-head .tag svg {
+  width: 12px;
+  height: 12px;
+}
+.ontology-stats {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 5px;
+  white-space: nowrap;
+}
+.ontology-stats span + span:before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin: 0 9px;
+  background: #9aabc1;
+}
+.ontology-head .segments button {
+  padding: 0 11px;
+}
+.ontology-head .btn.sm {
+  height: 33px;
+}
+.knowledge-graph {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  align-items: center;
+  border-radius: 0 0 12px 12px;
+  background:
+    radial-gradient(#dbe4ef 0.8px, transparent 0.85px) 50% 50% / 20px 20px,
+    #fbfcff;
+}
+.knowledge-graph > svg {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  padding: 3px 0;
+}
+.knowledge-graph > svg:active {
+  cursor: grabbing;
+}
+.graph-entity,
+.graph-rel {
+  cursor: pointer;
+  outline: 0 !important;
+}
+.graph-rel path {
+  stroke: #a8bad5;
+  stroke-width: 1.7;
+  fill: none;
+}
+.graph-rel rect {
+  fill: white;
+  stroke: #dfe6f0;
+}
+.graph-rel text,
+.graph-entity text {
+  text-anchor: middle;
+  fill: #55657c;
+  font-size: 14px;
+  font-weight: 500;
+}
+.graph-rel.selected path,
+.graph-rel:focus-visible path {
+  stroke: #386eff;
+  stroke-width: 2.5;
+}
+.graph-rel.selected text {
+  fill: #2459da;
+}
+.graph-rel.selected rect,
+.graph-rel:focus-visible rect {
+  stroke: #729cf6;
+}
+.graph-entity text {
+  font-size: 16px;
+  fill: #2e3b51;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: #fbfcff;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.graph-entity text.new {
+  font-size: 12px;
+  fill: var(--green);
+  stroke: none;
+}
+.graph-entity text.center {
+  fill: white;
+  stroke: none;
+  font-size: 17px;
+}
+.graph-entity:focus-visible circle:first-of-type {
+  stroke: #3a70e9;
+  stroke-width: 6;
+  opacity: 0.35;
+}
+.graph-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  z-index: 1;
+  font-size: 12px;
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+}
+.graph-tools button:nth-child(2) {
+  min-width: 40px;
+}
+.graph-tools button svg {
+  width: 16px;
+  height: 16px;
+}
+.graph-legend {
+  padding: 11px 17px 11px 220px;
+  min-height: 71px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  justify-content: flex-end;
+  font-size: 12px;
+  color: #5a6981;
+}
+.graph-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.graph-legend .dot {
+  width: 8px;
+  height: 8px;
+}
+.ontology-list {
+  padding: 14px 18px 22px;
+  overflow: auto;
+}
+.ontology-list .node-search {
+  width: 210px;
+  max-width: 47%;
+  margin: 0;
+}
+.ontology-list table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+  font-size: 13px;
+  text-align: left;
+}
+.ontology-list th {
+  white-space: nowrap;
+  font-weight: 500;
+  background: var(--bg);
+  color: var(--muted);
+}
+.ontology-list th,
+.ontology-list td {
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.ontology-list td:not(:nth-child(3)) {
+  white-space: nowrap;
+}
+.ontology-list .tag {
+  margin: 2px;
+  font-size: 11px;
+}
+.entity-links p {
+  border-radius: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.entity-links .tag {
+  margin: 0 7px;
+}
+.assistant {
+  overflow: hidden;
+}
+.assistant-head {
+  min-height: 67px;
+  flex: none;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(110deg, #f1f6ff, #fff 88%);
+}
+.assistant-head h2 {
+  gap: 10px;
+}
+.assistant-icon,
+.bot-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #4195ff, #4d64e9);
+  width: 33px;
+  height: 33px;
+  box-shadow: 0 2px 6px #375dee1a;
+}
+.assistant-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.conversation {
+  padding: 19px 17px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.conversation > * {
+  flex-shrink: 0;
+}
+.human {
+  margin-left: auto;
+  width: fit-content;
+  background: #edf3ff;
+  color: #2454c2;
+  padding: 9px 13px;
+  border-radius: 10px 10px 2px 10px;
+  max-width: 94%;
+  white-space: pre-wrap;
+}
+.past .human {
+  margin-bottom: 14px;
+}
+.message {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.message p {
+  line-height: 1.85;
+}
+.message > div {
+  flex: 1;
+}
+.bot-avatar {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  background: var(--blue-bg);
+  color: var(--blue);
+}
+.bot-avatar svg {
+  width: 15px;
+  height: 15px;
+}
+.proposal {
+  padding: 13px 15px 15px;
+  background: #fcfdff;
+  border: 1px solid #d9e4fa;
+  border-radius: 10px;
+  box-shadow: 0 2px 5px #1f396007;
+}
+.proposal > .between {
+  margin-bottom: 11px;
+}
+.proposal .between small {
+  font-size: 11px;
+}
+.proposal-entity {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+.proposal-entity input {
+  margin-top: 4px;
+}
+.proposal-entity b {
+  font-size: 13px;
+  font-weight: 500;
+}
+.proposal-entity small {
+  display: block;
+  margin-top: 1px;
+}
+.proposal-relations {
+  border-top: 1px dashed var(--line);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.proposal-relations label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 5px 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+.proposal-relations label.disabled {
+  opacity: 0.45;
+}
+.proposal-relations i {
+  font-style: normal;
+  color: var(--blue);
+  font-size: 11px;
+  margin-left: 6px;
+}
+.proposal-relations svg {
+  width: 13px;
+  height: 13px;
+  color: var(--blue);
+  margin-right: 5px;
+}
+.proposal > .row {
+  margin-top: 16px;
+}
+.proposal .btn.primary {
+  flex: 1;
+}
+.assistant-bottom {
+  flex: none;
+  padding: 12px 17px 17px;
+}
+.suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 13px;
+  align-items: flex-start;
+}
+.suggested small {
+  margin-bottom: 3px;
+}
+.suggested svg {
+  width: 14px;
+  height: 14px;
+}
+.suggested button {
+  font-size: 12px;
+  padding: 3px 0;
+  font-weight: 400;
+  color: #4d6385;
+  justify-content: space-between;
+  width: 100%;
+}
+.suggested button:hover {
+  color: var(--blue);
+}
+.suggested button svg {
+  color: #92a2ba;
+}
+.ask {
+  border: 1px solid #cdd9ef;
+  box-shadow: 0 2px 6px #405ea00a;
+  border-radius: 11px;
+  padding: 10px 11px;
+}
+.ask:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #3165e91a;
+}
+.ask textarea,
+.ask textarea:focus {
+  padding: 0;
+  resize: none;
+  border: none;
+  box-shadow: none;
+  outline: 0;
+}
+.ask .link {
+  font-size: 12px;
+}
+.ask-send {
+  width: 29px;
+  height: 29px;
+  color: white;
+  background: var(--blue);
+  border-radius: 8px;
+}
+.ask-send svg {
+  stroke-width: 2.4;
+}
+@media (max-width: 1190px) {
+  .ontology-body {
+    grid-template-columns: minmax(0, 1fr) 322px;
+    padding: 15px;
+    gap: 13px;
+  }
+  .ontology-head {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .ontology-head .row {
+    gap: 6px;
+  }
+  .ontology-head .segments button {
+    padding: 0 8px;
+  }
+  .graph-legend {
+    gap: 4px 10px;
+  }
+}
+@media (max-height: 840px) {
+  .assistant-head {
+    min-height: 54px;
+    padding: 10px 15px;
+  }
+  .conversation {
+    gap: 11px;
+    padding: 13px 15px;
+  }
+  .suggested {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .suggested button:nth-child(3) {
+    display: none;
+  }
+  .assistant-bottom {
+    padding-top: 4px;
+  }
+  .proposal {
+    padding: 9px 12px 12px;
+  }
+  .proposal-entity {
+    margin: 6px 0;
+  }
+  .proposal > .row {
+    margin-top: 10px;
+  }
+  .ask textarea {
+    height: 36px;
+  }
+}
+@media (max-height: 740px) {
+  .assistant:has(.proposal) .suggested {
+    display: none;
+  }
+  .assistant-bottom {
+    padding-bottom: 10px;
+  }
+  .proposal-entity small {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .proposal-relations {
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+  .proposal > .between {
+    margin-bottom: 6px;
+  }
+  .graph-legend {
+    min-height: 53px;
+  }
+  .graph-tools {
+    bottom: 9px;
+    left: 10px;
+  }
+}
+@media (max-width: 845px) {
+  .ontology-body {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    padding: 12px;
+  }
+  .ontology-card {
+    flex: none;
+    height: clamp(480px, 70vh, 640px);
+  }
+  .graph-legend {
+    padding: 10px 10px 56px;
+    justify-content: center;
+    min-height: 0;
+  }
+  .graph-tools {
+    bottom: 10px;
+  }
+  .assistant {
+    min-height: 760px;
+    flex: none;
+  }
+}
+
+.assistant:not(:has(.proposal)) .suggested {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.assistant:not(:has(.proposal)) .suggested button {
+  display: flex;
+}
+
+/* The standalone graph and schema share the model and keep the assistant's draft. */
+.ontology-body.manual {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ontology-body.manual .assistant {
+  display: none;
+}
+.ontology-body.manual .ontology-card {
+  flex: 1;
+  height: auto;
+}

@@ -7,9 +7,9 @@ cmd=${1:-up}
 if (( $# )); then shift; fi
 
 case "$cmd" in
-  up|console|prepare|check|ps|stop) [[ $# == 0 ]] || { echo "多余的参数 $*" >&2; exit 2; } ;;
+  up|console|prepare|check|ps|stop|demo|demo-off) [[ $# == 0 ]] || { echo "多余的参数 $*" >&2; exit 2; } ;;
   logs) ;;
-  *) echo "用法 ./full.sh [up|console|prepare|check|ps|stop|logs [服务名...]]" >&2; exit 2 ;;
+  *) echo "用法 ./full.sh [up|console|prepare|check|ps|stop|demo|demo-off|logs [服务名...]]" >&2; exit 2 ;;
 esac
 
 # 明确列出上游模块，避免加载其他部署的本地片段。
@@ -32,6 +32,8 @@ static_check() {
 static_check
 if [[ "$cmd" == check ]]; then
   static_check -f full/console.yaml
+  static_check -f demo/compose.yaml
+  static_check -f full/console.yaml -f demo/compose.yaml
   exit 0
 fi
 
@@ -58,6 +60,20 @@ dc config --quiet
 case "$cmd" in
   prepare) echo "配置已就绪，凭据保存在 $state，本次未执行启动操作" ;;
   ps|stop) dc "$cmd" ;;
+  demo|demo-off)
+    # Only replace static assets in the running console. Never initialize or restart its dependencies.
+    if [[ -z "$(dc ps --status running -q g2rain-main-shell)" ]]; then
+      echo "请先启动完整版或控制台模式，离线演示可直接运行 ./demo.sh" >&2
+      exit 1
+    fi
+    if [[ "$cmd" == demo ]]; then
+      ./demo.sh shell
+      args+=(-f demo/compose.yaml)
+      dc config --quiet
+    fi
+    dc up -d --no-deps --force-recreate --wait --wait-timeout 120 g2rain-main-shell
+    echo "请刷新控制台 $(sed -n 's/^PLATFORM_BASE_URL=//p' "$state/.env")/main/home"
+    ;;
   logs) dc logs --tail 120 "$@" ;;
   up|console)
     # 官方 Kafka 镜像使用 uid 1000，空命名卷的顶层默认由 root 持有。

@@ -1,0 +1,19 @@
+# Optional, presentation-only override. Leave Lua, SSO and env-config.js in the release image.
+services:
+  g2rain-main-shell:
+    volumes:
+      - type: bind
+        source: ./demo/.build/console/assets
+        target: /usr/local/openresty/nginx/html/assets
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./demo/.build/console/index.html
+        target: /usr/local/openresty/nginx/html/index.html
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./demo/.build/console/studio.html
+        target: /usr/local/openresty/nginx/html/studio.html
+        read_only: true
+        bind: { create_host_path: false }

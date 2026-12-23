@@ -14,6 +14,12 @@ G2rain 平台标准化部署与环境编排仓库，负责基础设施、后端�
 
 [工程文档](docs/index.md) · [官网](https://www.g2rain.com) · [Issues](https://github.com/g2rain/g2rain/issues) · [Discussions](https://github.com/g2rain/g2rain/discussions)
 
+## 客户演示用 AI 功能
+
+运行 `./demo.sh`，用浏览器打开生成的 `demo/dist/index.html`。页面内置工作流编排、本体建模中的「智能构建」、知识脱敏、模型微调和五份虚构理赔材料。构建需要 Node.js 22.13+ 或 24+ 和 npm，演示时可离线使用。
+
+已有完整版控制台时，运行 `./full.sh demo` 可在「模型管理」「本体建模」「知识库管理」「智能体管理」中启用演示入口，运行 `./full.sh demo-off` 恢复。模型和业务执行使用模拟数据，文件在浏览器本地处理。详见[演示步骤、数据边界与回退](docs/operations/ai-studio.md)。
+
 ## 启动带智能体和知识库的控制台
 
 在仓库根目录运行以下命令，首次启动自动准备数据库、证书和独立的签名密钥。
