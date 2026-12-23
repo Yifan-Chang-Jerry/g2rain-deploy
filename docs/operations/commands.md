@@ -1,8 +1,8 @@
 # 命令参考
 
-## AI 功能演示
+## AI 与权限功能演示
 
-`./demo.sh` 构建离线单文件，`./demo.sh shell` 额外构建主应用静态资源。对于已运行的发布版控制台，`./full.sh demo` 构建并启用演示菜单，`./full.sh demo-off` 恢复。切换只重建主应用前端，详见[AI 功能演示](ai-studio.md)。
+`./demo.sh` 构建离线单文件，`./demo.sh shell` 额外构建主应用静态资源。对于已运行的发布版控制台，`./full.sh demo` 构建并启用演示菜单，`./full.sh demo-off` 恢复。切换只重建主应用前端，详见[AI 与权限功能演示](ai-studio.md)。
 
 ## 发布镜像部署
 

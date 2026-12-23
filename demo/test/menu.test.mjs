@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { withStudioMenus, studioEntries, studioSlug, isOntologyTab } from '../shell/studio.ts'
+import { withStudioMenus, studioEntries, studioSlug, sharedWorkspace } from '../shell/studio.ts'
 import { groups, titles } from '../src/pages.ts'
 
 const group = (menuCode, title, children = []) => ({
@@ -15,7 +15,9 @@ const names = (items) => items.map((item) => item.title)
 
 test('place demo pages beside existing business pages without changing authoritative menus', () => {
   const config = sub('model_service_profile', '模型配置')
+  const model = sub('permission_model', '权限模型')
   const menus = [
+    group('dept_management_menu', '组织权限', [model]),
     group('model_menu', '模型管理', [sub('catalog', '模型广场'), config, sub('usage', '用量统计')]),
     group('tool_menu', '工具管理'),
     group('knowledge', '知识库管理', [sub('knowledge_task', '知识处理'), sub('release', '发布管理')]),
@@ -29,6 +31,7 @@ test('place demo pages beside existing business pages without changing authorita
   const merged = withStudioMenus(menus)
   assert.deepEqual(menus, snapshot)
   assert.deepEqual(names(merged), [
+    '组织权限',
     '模型管理',
     '工具管理',
     '本体建模',
@@ -36,12 +39,16 @@ test('place demo pages beside existing business pages without changing authorita
     '智能体管理',
     '会话管理',
   ])
-  assert.equal(merged[0].key, menus[0].key)
-  assert.equal(merged[0].children[1], config)
-  assert.deepEqual(names(merged[0].children), ['模型广场', '模型配置', '模型微调', '用量统计'])
-  assert.deepEqual(names(merged[2].children), ['本体图谱', '实体与关系', '智能构建'])
-  assert.deepEqual(names(merged[3].children), ['知识处理', '知识脱敏', '发布管理'])
-  assert.deepEqual(names(merged[4].children), ['平台智能体', '租户智能体', '工作流编排'])
+  const [department, ...business] = merged
+  assert.equal(department.key, menus[0].key)
+  assert.equal(department.children[0], model)
+  assert.deepEqual(names(department.children), ['权限模型', '三员权限', '密级权限', '安全审计'])
+  assert.equal(business[0].key, menus[1].key)
+  assert.equal(business[0].children[1], config)
+  assert.deepEqual(names(business[0].children), ['模型广场', '模型配置', '模型微调', '用量统计'])
+  assert.deepEqual(names(business[2].children), ['本体图谱', '实体与关系', '智能构建'])
+  assert.deepEqual(names(business[3].children), ['知识处理', '知识脱敏', '发布管理'])
+  assert.deepEqual(names(business[4].children), ['平台智能体', '租户智能体', '工作流编排'])
   assert.deepEqual(withStudioMenus(merged), merged)
 })
 
@@ -56,8 +63,10 @@ test('reuse native ontology tools, translated groups and native equivalents', ()
       sub('later', '发布管理'),
     ]),
     group('agent_menu', 'Agents'),
+    group('dept_management_menu', 'Organization', [sub('audit_native', '安全审计')]),
   ])
-  assert.deepEqual(names(merged), ['Models', 'Ontology', '知识库管理', 'Agents'])
+  assert.deepEqual(names(merged), ['Models', 'Ontology', '知识库管理', 'Agents', 'Organization'])
+  assert.deepEqual(names(merged[4].children), ['安全审计', '三员权限', '密级权限'])
   assert.deepEqual(merged[0].children, [training])
   assert.equal(merged[1].children[0], native)
   assert.deepEqual(names(merged[1].children), ['本体定义', '智能构建'])
@@ -83,8 +92,13 @@ test('missing business groups contain only the same local pages as the offline m
     assert.equal(item.type, 'main')
     assert.equal(item.title, titles[slug])
     assert.equal(item.routePath, '/studio/' + slug)
-    assert.equal(isOntologyTab(item.key), slug.startsWith('ontology'))
+    const expected = slug.startsWith('ontology')
+      ? 'ontology'
+      : ['access', 'clearance', 'audit'].includes(slug)
+        ? 'access'
+        : undefined
+    assert.equal(sharedWorkspace(item.key), expected)
   }
   assert.equal(studioSlug('studio-unrecognized'), undefined)
-  assert.equal(isOntologyTab('studio-ontology-other'), false)
+  assert.equal(sharedWorkspace('studio-ontology-other'), undefined)
 })

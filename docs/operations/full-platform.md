@@ -45,7 +45,7 @@ docker context show
 | 智能体管理 | 平台智能体 | g2rain-agent-studio |
 | 会话管理 | 会话追踪 | g2rain-agent-runtime |
 
-`g2rain-agent-app` 和 `g2rain-knowledge-app` 分别使用 `/agent/` 和 `/knowledge/`。示例库包含两个平台智能体，知识内容和会话初始为空。对照的官方演示站另有文件管理、本体建模和智能体测评，所用公开版本没有提供这三个可用入口。启用 [AI 功能演示](ai-studio.md) 后可在「本体建模」中使用前端示例。
+`g2rain-agent-app` 和 `g2rain-knowledge-app` 分别使用 `/agent/` 和 `/knowledge/`。示例库包含两个平台智能体，知识内容和会话初始为空。对照的官方演示站另有文件管理、本体建模和智能体测评，所用公开版本没有提供这三个可用入口。启用 [AI 与权限功能演示](ai-studio.md) 后可在「本体建模」中使用前端示例，并在「组织权限」中演示三员分权、密级判定和安全审计。演示操作与真实账号权限互相独立。
 
 模型目录使用 `model.example.invalid` 和占位密钥，避免向外部服务发送测试内容。要进行真实对话或生成向量，请先在模型管理中配置可访问的推理和嵌入端点、凭据与模型。知识库的默认模型名见 `full/nacos/g2rain-knowledge.yml`。Milvus 默认使用 4096 维向量，变更维度需要匹配的集合和重新索引。文档切分可能还需下载分词器，离线环境应提前准备缓存。
 

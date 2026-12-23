@@ -4,7 +4,7 @@
 
 ## 导航
 
-- [AI 功能离线演示与控制台接入](operations/ai-studio.md)
+- [AI 与权限功能离线演示及控制台接入](operations/ai-studio.md)
 - [完整版控制台部署与旧版切换](operations/full-platform.md)
 - [项目元数据](project.yaml)
 - [本地工程基线](architecture/local-baseline.md)

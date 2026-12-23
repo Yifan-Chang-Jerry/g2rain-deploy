@@ -15,9 +15,10 @@ export function studioSlug(key: string) {
   return routes.find((route) => 'studio-' + route === key)
 }
 
-export function isOntologyTab(key: string) {
+export function sharedWorkspace(key: string) {
   const route = studioSlug(key)
-  return !!route && workspace(route) === 'ontology'
+  const group = route && workspace(route)
+  return group === 'ontology' || group === 'access' ? group : undefined
 }
 
 function isGroup(menu: MenuItem, code: string, title: string) {

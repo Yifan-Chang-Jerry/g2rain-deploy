@@ -19,6 +19,10 @@ import {
   Waypoints,
   Network,
   ShieldCheck,
+  UsersRound,
+  ShieldUser,
+  Fingerprint,
+  ClipboardCheck,
   Workflow as WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -31,9 +35,14 @@ import Workflow from './workflow/Workflow'
 import Ontology from './ontology/Ontology'
 import Redaction from './redaction/Redaction'
 import Training from './training/Training'
+import Access from './access/Access'
 
 function view(route: Route) {
   switch (route) {
+    case 'access':
+    case 'clearance':
+    case 'audit':
+      return <Access route={route} />
     case 'workflow':
       return <Workflow />
     case 'redaction':
@@ -46,12 +55,16 @@ function view(route: Route) {
 }
 
 const groupIcons = {
+  dept_management_menu: UsersRound,
   model_menu: SlidersHorizontal,
   ontology_menu: Waypoints,
   knowledge: Library,
   agent_menu: Bot,
 }
 const icons: Record<Route, LucideIcon> = {
+  access: ShieldUser,
+  clearance: Fingerprint,
+  audit: ClipboardCheck,
   workflow: WorkflowIcon,
   ontology: Sparkles,
   'ontology-graph': Network,
@@ -60,6 +73,8 @@ const icons: Record<Route, LucideIcon> = {
   training: Cpu,
 }
 const demoSteps: Record<Page, string> = {
+  access:
+    '用系统管理员为林晓雨申请调至机密，再切换安全保密管理员审批。在「密级权限」验证访问，最后由安全审计员查看记录。',
   workflow:
     '点击「试运行」，切换材料咨询、查询进度或转人工，观察不同问题的处理路径。也可以从节点面板拖入新节点。',
   ontology: '在右侧告诉智能体要补充的业务概念。检查推荐的实体和关系，确认后将它们加入图谱。',
@@ -133,7 +148,7 @@ function App() {
     function change() {
       const next = current()
       setPage(next)
-      // Preserve a single working model while switching between ontology tools.
+      // Keep each workspace's data in memory across its different views.
       setVisited((prev) => {
         const index = prev.findIndex((route) => workspace(route) === workspace(next))
         return index < 0 ? [...prev, next] : prev.with(index, next)
@@ -190,10 +205,12 @@ function App() {
                   <ArrowUpRight />
                 </button>
                 <div className="profile">
-                  <b>谷</b>
+                  <b>
+                    <ShieldCheck />
+                  </b>
                   <div>
-                    <span>平台管理员</span>
-                    <small>演示环境</small>
+                    <span>演示环境</span>
+                    <small>仅本次会话</small>
                   </div>
                   <IconButton
                     className="collapse"
