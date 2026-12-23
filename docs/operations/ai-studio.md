@@ -1,4 +1,4 @@
-# AI 工作台演示
+# AI 功能演示
 
 这套前端用虚构的安澜保险理赔案例展示工作流、本体、知识脱敏和模型微调。客户演示可只带一个 HTML 文件。需要一起展示原有业务菜单时，可把同一套界面挂进已经登录的 G2rain 控制台。
 
@@ -12,7 +12,24 @@
 
 把生成的 `demo/dist/index.html` 复制到演示电脑，用新版 Chrome 或 Edge 打开。页面自带字体映射、图标、文档解析器和五个样例文件，运行时不需要网络、Docker、登录账号、GPU 或模型密钥。企业浏览器禁用本地 HTML 时，可以在构建机运行 `npm --prefix demo run preview -- --host 127.0.0.1`，再用同一台电脑的浏览器打开终端显示的本机地址。
 
-工作区的修改只在本次页面会话中有效。需要保留的工作流、本体或微调参数请在刷新前导出。可直接用 `index.html#workflow`、`#ontology`、`#redaction`、`#training` 进入相应页面。
+工作区的修改只在本次页面会话中有效。需要保留的工作流、本体或微调参数请在刷新前导出。
+
+## 菜单位置
+
+控制台和离线版按业务分组。离线版只展示本次演示可操作的入口，控制台保留部署中已有的业务菜单。
+
+| 一级菜单 | 子菜单 | 离线页面 | 控制台路径 |
+| --- | --- | --- | --- |
+| 模型管理 | 模型微调 | `#training` | `/main/studio/training` |
+| 本体建模 | 本体图谱 | `#ontology-graph` | `/main/studio/ontology-graph` |
+| 本体建模 | 实体与关系 | `#ontology-schema` | `/main/studio/ontology-schema` |
+| 本体建模 | 智能体辅助构建本体 | `#ontology` | `/main/studio/ontology` |
+| 知识库管理 | 知识脱敏 | `#redaction` | `/main/studio/redaction` |
+| 智能体管理 | 工作流编排 | `#workflow` | `/main/studio/workflow` |
+
+控制台的「模型微调」紧跟「模型配置」，「知识脱敏」紧跟「知识处理」。点击原有菜单仍进入对应的业务页面。可以收藏表中的控制台路径，登录或刷新后会打开相应标签并定位到子菜单。刷新会重置演示数据。离线文件名后可直接加上表中的片段，例如 `index.html#ontology`。
+
+公开版缺少本体模块时，演示前端在「工具管理」和「知识库管理」之间补充「本体建模」。三个本体入口共享同一份图谱和版本记录，关闭最后一个本体标签页或刷新控制台会重置数据。如果部署已提供本体功能，保留原有工具，只在对应分组中补充助手入口。演示数据与原业务数据相互独立。
 
 ## 一次完整演示
 
@@ -42,7 +59,7 @@
 ./full.sh demo
 ```
 
-刷新并登录已有控制台，在首页下方展开「AI 工作台」。四个页面使用原生菜单、路由和标签页。地址依次为 `/main/studio/workflow`、`/main/studio/ontology`、`/main/studio/redaction`、`/main/studio/training`。从原有首页进入可沿用现有 SSO 登录过程。
+刷新并登录已有控制台，按上方[菜单位置](#菜单位置)展开对应的业务分组。从原有首页进入可沿用现有 SSO 登录过程。
 
 `./full.sh demo` 先调用 `./demo.sh shell`。脚本按锁文件安装依赖，从 GitHub 读取固定的 [g2rain-main-shell 提交](https://github.com/g2rain/g2rain-main-shell/tree/f9668f61c4c55731728abbcd21a2c277d9c705a9)，在临时目录中接入菜单、路由与隔离的 iframe。演示页不会收到主应用的 Token。上游源码结构不匹配或构建失败时不会执行容器切换。可单独运行 `./demo.sh shell` 做构建验证。
 
@@ -54,7 +71,7 @@
 ./full.sh demo-off
 ```
 
-刷新控制台，确认首页下恢复原有菜单。常规的 `./full.sh up` 和 `./full.sh console` 也不包含演示覆盖层。构建缓存和分版本静态目录位于 `demo/.build/`，保留旧版本可避免在重新构建时影响已运行的挂载。仅在移除演示挂载且确认没有容器使用这些目录后清理本机缓存。
+刷新控制台，确认各业务分组恢复原有菜单。常规的 `./full.sh up` 和 `./full.sh console` 也不包含演示覆盖层。构建缓存和分版本静态目录位于 `demo/.build/`，保留旧版本可避免在重新构建时影响已运行的挂载。仅在移除演示挂载且确认没有容器使用这些目录后清理本机缓存。
 
 ## 开发与回归
 
@@ -75,6 +92,6 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-已有兼容的 Chromium 时可以跳过下载，使用 `CHROMIUM_PATH=/usr/bin/chromium npm run test:browser`。真实控制台联调应另行确认四个页面能相互切换，导入文件后切走脱敏页不会保留原文，并抽查原有业务页面及回退后的菜单。
+已有兼容的 Chromium 时可以跳过下载，使用 `CHROMIUM_PATH=/usr/bin/chromium npm run test:browser`。真实控制台联调时，逐项打开上表中的页面，检查刷新和切换标签后选中的子菜单是否可见。验证助手采纳的实体在图谱与列表中同步出现。导入文件后切走脱敏页，确认再次进入不保留原文。抽查原有模型配置、知识处理和平台智能体页面及回退后的菜单。
 
-工作台使用 React、TypeScript 和 React Flow。菜单名统一来自 `demo/src/pages.ts`。G2rain 标识来自上述主应用的 `public/favicon.png`。构建会将组件和字库许可声明写入单文件。
+演示前端使用 React、TypeScript 和 React Flow。菜单名和分组统一来自 `demo/src/pages.ts`。G2rain 标识来自上述主应用的 `public/favicon.png`。构建会将组件和字库许可声明写入单文件。

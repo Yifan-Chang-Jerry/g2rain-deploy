@@ -1,5 +1,5 @@
 <template>
-  <!-- One frame per tab. Destroy the redaction document on every tab switch. -->
+  <!-- Ontology tools share one frame. Always destroy redaction on tab switch. -->
   <iframe
     v-if="page && (active || page !== 'redaction')"
     :title="title"

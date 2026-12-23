@@ -4,7 +4,7 @@ test('navigation, primary actions and graphs fit on laptop, tablet and phone scr
   page,
 }) => {
   test.setTimeout(45000)
-  const pages = ['workflow', 'ontology', 'redaction', 'training']
+  const pages = ['workflow', 'ontology', 'ontology-graph', 'ontology-schema', 'redaction', 'training']
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))
   await page.goto('/')
@@ -38,8 +38,11 @@ test('navigation, primary actions and graphs fit on laptop, tablet and phone scr
           )
           .toBe(true)
       }
-      if (key === 'ontology') {
+      if (key === 'ontology-schema')
+        await expect(scope.locator('.ontology-list tbody tr')).toHaveCount(7)
+      if (key === 'ontology' || key === 'ontology-graph')
         await expect(scope.locator('.graph-entity')).toHaveCount(7)
+      if (key === 'ontology') {
         expect(
           await scope.evaluate(
             (view) =>

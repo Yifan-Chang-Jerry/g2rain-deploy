@@ -1,4 +1,4 @@
-import { useState, useEffect, type ComponentType } from 'react'
+import { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight,
@@ -11,7 +11,12 @@ import {
   CircleHelp,
   Cpu,
   Expand,
-  LayoutGrid,
+  Bot,
+  Library,
+  ListTree,
+  SlidersHorizontal,
+  Sparkles,
+  Waypoints,
   Network,
   ShieldCheck,
   Workflow as WorkflowIcon,
@@ -20,22 +25,37 @@ import {
 import '@xyflow/react/dist/style.css'
 import './base.css'
 import logo from './g2rain.png'
-import { pages, type Page } from './pages'
+import { groups, pages, titles, workspace, type Page, type Route } from './pages'
 import { Dialog, IconButton, NavContext, ToastProvider } from './ui'
 import Workflow from './workflow/Workflow'
 import Ontology from './ontology/Ontology'
 import Redaction from './redaction/Redaction'
 import Training from './training/Training'
 
-const views: Record<Page, ComponentType> = {
-  workflow: Workflow,
-  ontology: Ontology,
-  redaction: Redaction,
-  training: Training,
+function view(route: Route) {
+  switch (route) {
+    case 'workflow':
+      return <Workflow />
+    case 'redaction':
+      return <Redaction />
+    case 'training':
+      return <Training />
+    default:
+      return <Ontology route={route} />
+  }
 }
-const icons: Record<Page, LucideIcon> = {
+
+const groupIcons = {
+  model_menu: SlidersHorizontal,
+  ontology_menu: Waypoints,
+  knowledge: Library,
+  agent_menu: Bot,
+}
+const icons: Record<Route, LucideIcon> = {
   workflow: WorkflowIcon,
-  ontology: Network,
+  ontology: Sparkles,
+  'ontology-graph': Network,
+  'ontology-schema': ListTree,
   redaction: ShieldCheck,
   training: Cpu,
 }
@@ -48,30 +68,83 @@ const demoSteps: Record<Page, string> = {
 }
 const keys = Object.keys(pages) as Page[]
 const embedded = window.parent !== window && new URLSearchParams(location.search).has('embedded')
-function current(): Page {
-  const hash = location.hash.slice(1) as Page
-  return keys.includes(hash) ? hash : 'workflow'
+function current(): Route {
+  const hash = location.hash.slice(1) as Route
+  return Object.hasOwn(titles, hash) ? hash : 'workflow'
 }
+function Navigation({ page, close }: { page: Route; close: () => void }) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    const group = groups.find((g) => g.routes.some((route) => route === page))
+    if (group) setCollapsed((prev) => ({ ...prev, [group.code]: false }))
+  }, [page])
+  return (
+    <nav aria-label="主菜单">
+      {groups.map(({ code, title, routes }) => {
+        const Icon = groupIcons[code]
+        const expanded = !collapsed[code]
+        const active = routes.some((route) => route === page)
+        return (
+          <div key={code} className="nav-section" role="group" aria-label={title}>
+            <button
+              type="button"
+              className="nav-group"
+              aria-expanded={expanded}
+              aria-controls={'children-' + code}
+              data-active={active}
+              onClick={() => setCollapsed((prev) => ({ ...prev, [code]: expanded }))}
+            >
+              <Icon />
+              <span>{title}</span>
+              <ChevronDown />
+            </button>
+            <div id={'children-' + code} className="nav-items">
+              {routes.map((route) => {
+                const ItemIcon = icons[route]
+                return (
+                  <a
+                    key={route}
+                    href={'#' + route}
+                    title={titles[route]}
+                    aria-label={titles[route]}
+                    aria-current={route === page ? 'page' : undefined}
+                    onClick={close}
+                  >
+                    <ItemIcon />
+                    <span>{titles[route]}</span>
+                  </a>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
+
 function App() {
   const [page, setPage] = useState(current)
-  const [visited, setVisited] = useState<Page[]>([page])
+  const [visited, setVisited] = useState<Route[]>([page])
   const [help, setHelp] = useState(false)
   const [compact, setCompact] = useState(false)
-  const [group, setGroup] = useState(true)
   const [open, setOpen] = useState(false)
   useEffect(() => {
     function change() {
       const next = current()
       setPage(next)
-      setVisited((prev) => (prev.includes(next) ? prev : [...prev, next]))
+      // Preserve a single working model while switching between ontology tools.
+      setVisited((prev) => {
+        const index = prev.findIndex((route) => workspace(route) === workspace(next))
+        return index < 0 ? [...prev, next] : prev.with(index, next)
+      })
       setOpen(false)
-      setGroup(true)
     }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
   useEffect(() => {
-    document.title = pages[page] + ' · G2rain AI 工作台'
+    document.title = titles[page] + ' · G2rain 控制台'
   }, [page])
 
   return (
@@ -90,7 +163,7 @@ function App() {
               <button className="nav-scrim" aria-label="收起菜单" onClick={() => setOpen(false)} />
             )}
             <aside className="sidebar">
-              <a href="#workflow" className="brand" aria-label="谷雨 G2rain 工作台">
+              <a href="#workflow" className="brand" aria-label="谷雨 G2rain 控制台">
                 <img src={logo} alt="" />
                 <strong>g2rain</strong>
                 <span>AI</span>
@@ -104,34 +177,7 @@ function App() {
                   <small>理赔服务空间</small>
                 </div>
               </div>
-              <nav aria-label="主菜单">
-                <button
-                  type="button"
-                  className="nav-group"
-                  onClick={() => setGroup(!group)}
-                  aria-expanded={group}
-                >
-                  <LayoutGrid />
-                  <span>AI 工作台</span>
-                  <ChevronDown />
-                </button>
-                {(group || compact) &&
-                  keys.map((key) => {
-                    const Icon = icons[key]
-                    return (
-                      <a
-                        key={key}
-                        href={'#' + key}
-                        title={pages[key]}
-                        aria-current={key === page ? 'page' : undefined}
-                        onClick={() => setOpen(false)}
-                      >
-                        <Icon />
-                        <span>{pages[key]}</span>
-                      </a>
-                    )
-                  })}
-              </nav>
+              <Navigation page={page} close={() => setOpen(false)} />
               <div className="sidebar-bottom">
                 <button
                   className="guide-link"
@@ -165,12 +211,16 @@ function App() {
         )}
         <main>
           {visited.map((key) => {
-            const View = views[key]
             // Never cache an uploaded document in an inactive route.
             if (key === 'redaction' && key !== page) return null
             return (
-              <section className="view" key={key} hidden={key !== page} aria-label={pages[key]}>
-                <View />
+              <section
+                className="view"
+                key={workspace(key)}
+                hidden={key !== page}
+                aria-label={titles[key]}
+              >
+                {view(key)}
               </section>
             )
           })}

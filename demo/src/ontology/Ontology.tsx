@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { titles, type Route } from '../pages'
 import {
   ChevronDown,
   Download,
@@ -130,9 +131,11 @@ function ListView({ model, open }: { model: Model; open: (editor: Editor) => voi
   )
 }
 
-export default function Ontology() {
+export default function Ontology({ route }: { route: Extract<Route, `ontology${string}`> }) {
+  const assisted = route === 'ontology'
   const [model, setModel] = useState(initial)
-  const [view, setView] = useState<'graph' | 'list'>('graph')
+  const [assistantView, setView] = useState<'graph' | 'list'>('graph')
+  const view = assisted ? assistantView : route === 'ontology-schema' ? 'list' : 'graph'
   const [versions, setVersions] = useState([initial])
   const [history, setHistory] = useState<Model[]>([])
   const [editor, setEditor] = useState<Editor>()
@@ -140,6 +143,7 @@ export default function Ontology() {
   const [session, setSession] = useState(0)
   const toast = useToast()
   const close = () => setEditor(undefined)
+  useEffect(() => setEditor(undefined), [route])
   function commit(next: Model, ids: string[] = []) {
     setHistory((h) => [...h.slice(-24), model])
     setLatest(ids)
@@ -157,7 +161,7 @@ export default function Ontology() {
   const versionName = 'v1.' + (versions.length - 1)
   return (
     <>
-      <TopBar title="智能体辅助构建本体">
+      <TopBar title={titles[route]}>
         <button className="btn" onClick={() => downloadJson('理赔业务本体', model)}>
           <Download />
           导出 JSON
@@ -177,7 +181,7 @@ export default function Ontology() {
           保存版本
         </button>
       </TopBar>
-      <div className="ontology-body">
+      <div className={assisted ? 'ontology-body' : 'ontology-body manual'}>
         <div className="ontology-card card">
           <div className="ontology-head between">
             <div>
@@ -211,27 +215,29 @@ export default function Ontology() {
               >
                 <Undo2 />
               </IconButton>
-              <Segments
-                label="本体视图"
-                value={view}
-                items={[
-                  [
-                    'graph',
-                    <>
-                      <Network />
-                      图谱
-                    </>,
-                  ],
-                  [
-                    'list',
-                    <>
-                      <List />
-                      列表
-                    </>,
-                  ],
-                ]}
-                onChange={setView}
-              />
+              {assisted && (
+                <Segments
+                  label="本体视图"
+                  value={view}
+                  items={[
+                    [
+                      'graph',
+                      <>
+                        <Network />
+                        图谱
+                      </>,
+                    ],
+                    [
+                      'list',
+                      <>
+                        <List />
+                        列表
+                      </>,
+                    ],
+                  ]}
+                  onChange={setView}
+                />
+              )}
               <Popover
                 label="本体操作"
                 className="btn sm"

@@ -540,3 +540,15 @@
 .assistant:not(:has(.proposal)) .suggested button {
   display: flex;
 }
+
+/* The standalone graph and schema share the model and keep the assistant's draft. */
+.ontology-body.manual {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ontology-body.manual .assistant {
+  display: none;
+}
+.ontology-body.manual .ontology-card {
+  flex: 1;
+  height: auto;
+}
