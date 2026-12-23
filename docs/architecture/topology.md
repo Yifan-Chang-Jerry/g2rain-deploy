@@ -2,11 +2,11 @@
 
 ## 基础主编排
 
-V1 与 V2 主配置静态解析后均包含 16 个服务：MySQL、Redis、Nacos、Kafka、Nginx、Gateway，以及 Infra、Basis、IAM、Department、Member 五个后端和 Main Shell、Infra App、Manager App、Department App、Member App 五个前端应用。
+根目录 `compose.yaml` 包含 16 个服务：MySQL、Redis、Nacos、Kafka、Nginx、Gateway，以及 Infra、Basis、IAM、Department、Member 五个后端和 Main Shell、Infra App、Manager App、Department App、Member App 五个前端应用。
 
 ## 默认业务扩展
 
-`business.d/g2rain-cms.yml` 增加 `g2rain-cms` 与 `g2rain-cms-app`；`business.d/g2rain-admin-shell.yml` 增加 `g2rain-admin-shell`（Context Path `/admin`）；`business.d/g2rain-chat-shell.yml` 增加 `g2rain-chat-shell`（Context Path `/chat`）；`business.d/g2rain-knowledge.yml` 增加 `docling-serve`、`milvus` 与 `g2rain-knowledge`。其他 `business.d/*.yml` 可继续扩展，但不得重复定义服务名，除非明确接受 Compose 覆盖语义。
+`business.d/g2rain-cms.yml` 增加 `g2rain-cms` 与 `g2rain-cms-app`；`business.d/g2rain-admin-shell.yml` 增加 `g2rain-admin-shell`（Context Path `/admin`）；`business.d/g2rain-chat-shell.yml` 增加 `g2rain-chat-shell`（Context Path `/chat`）；`business.d/g2rain-knowledge.yml` 增加 `docling-serve`、`milvus` 与 `g2rain-knowledge`。`business.d/g2rain-agent.yml` 增加 `g2rain-agent-runtime`、`g2rain-agent-studio` 和 `g2rain-mcp-registry`。`business.d/g2rain-model.yml` 增加 `g2rain-model-nexus`。六个片段默认合并后共有 27 个服务。其他 `business.d/*.yml` 可继续扩展，但不得重复定义服务名，除非明确接受 Compose 覆盖语义。
 
 ## 知识库业务片段
 
@@ -18,4 +18,4 @@ V1 与 V2 主配置静态解析后均包含 16 个服务：MySQL、Redis、Nacos
 
 ## 网关变体
 
-默认服务映射从 `g2rain-gateway-webflux` 构建 `g2rain-gateway`。仓库提供 WebMVC 网关片段，可复制到 `business.d` 参与合并；切换前必须确认镜像、服务名和下游兼容性。
+默认服务映射从 `g2rain-gateway-webflux` 构建 `g2rain-gateway`。仓库提供 WebMVC 网关片段 `compose.fragment.gateway-webmvc.yml`，可复制到 `business.d` 参与合并；切换前必须确认镜像、服务名和下游兼容性。

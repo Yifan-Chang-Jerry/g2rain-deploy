@@ -178,32 +178,8 @@ build_from_source() {
     log_success "全量源码构建完成"
 }
 
-# 检查 Docker / Compose（与 start.sh 对齐：默认 docker-compose；--compose-v2 时使用 docker compose）
 check_dependencies() {
-    log_info "检查依赖环境..."
-
-    if ! command -v docker &> /dev/null; then
-        log_error "Docker 未安装，请先安装 Docker"
-        exit 1
-    fi
-
-    if [ "${USE_COMPOSE_V2:-0}" = 1 ]; then
-        if ! docker compose version &> /dev/null; then
-            log_error "未检测到 Docker Compose V2 插件（docker compose）；请安装、或修改 config/compose-cli.env、或去掉 --compose-v2 / 使用 --compose-v1"
-            exit 1
-        fi
-        if [ ! -f "${ROOT}/compose-v2/compose.yaml" ]; then
-            log_error "未找到 ${ROOT}/compose-v2/compose.yaml"
-            exit 1
-        fi
-        log_info "使用 Compose V2: compose-v2/compose.yaml"
-    else
-        if ! command -v docker-compose &> /dev/null; then
-            log_error "Docker Compose 未安装（未找到 docker-compose）；请安装、或运行 ./scripts/write-compose-cli-preference.sh、或 ./update.sh --compose-v2"
-            exit 1
-        fi
-    fi
-
+    g2rain_check_compose
     if [ -f "$CONFIG" ]; then
         if ! command -v git &> /dev/null; then
             log_error "检测到 services.conf，但系统未安装 git"
@@ -252,20 +228,20 @@ backup_data() {
 check_images_exist() {
     log_info "检查Docker镜像是否存在..."
     
-    # 方法1: 尝试使用 docker-compose config --images (适用于较新版本)
+    # 方法1: 尝试使用 docker compose config --images (适用于较新版本)
     local images=$(dc config --images 2>/dev/null)
     local exit_code=$?
     
-    # 方法2: 如果方法1失败，从docker-compose config输出中提取镜像
+    # 方法2: 如果方法1失败，从 docker compose config 输出中提取镜像
     if [ -z "$images" ] || [ $exit_code -ne 0 ]; then
-        log_info "尝试从docker-compose配置中提取镜像列表..."
+        log_info "尝试从 docker compose 配置中提取镜像列表..."
         local config_output=$(dc config 2>&1)
         local config_exit_code=$?
         
         if [ $config_exit_code -eq 0 ] && [ -n "$config_output" ]; then
             images=$(echo "$config_output" | grep -E "^\s+image:" | sed 's/.*image:\s*//' | sed 's/^[[:space:]]*//' | sed 's/[[:space:]]*$//' | sort -u)
         elif [ $config_exit_code -ne 0 ]; then
-            log_warning "docker-compose config 执行失败，错误信息: $(echo "$config_output" | head -n 3)"
+            log_warning "docker compose config 执行失败，错误信息: $(echo "$config_output" | head -n 3)"
         fi
     fi
     
@@ -436,18 +412,7 @@ show_update_info() {
     echo "  服务状态: $(g2rain_compose_cli_hint) ps"
     echo "  查看日志: $(g2rain_compose_cli_hint) logs -f"
     echo ""
-    echo "如果遇到问题，可以回滚到备份:"
-    if [ "${USE_COMPOSE_V2:-0}" = 1 ]; then
-        echo "  ./stop.sh --compose-v2 --cleanup"
-    else
-        echo "  ./stop.sh --cleanup"
-    fi
-    echo "  cp -r backup/[备份目录]/* ."
-    if [ "${USE_COMPOSE_V2:-0}" = 1 ]; then
-        echo "  ./start.sh --compose-v2"
-    else
-        echo "  ./start.sh"
-    fi
+    echo "如需回滚，请按 docs/operations/backup-and-rollback.md 核对备份、镜像版本与数据恢复方案。"
     echo ""
 }
 
@@ -461,15 +426,11 @@ show_help() {
     echo "  ./update.sh [服务名] --force-pull  更新指定服务并强制拉取该服务镜像（会跳过源码构建）"
     echo "  ./update.sh --force-pull      强制拉取最新镜像并更新所有服务"
     echo "  ./update.sh --cleanup-all     更新并清理所有未使用镜像"
-    echo "  ./update.sh --compose-v2     强制使用 Docker Compose V2 插件与 compose-v2/compose.yaml（与 ./start.sh --compose-v2 一致）"
-    echo "  ./update.sh --compose-v1     强制使用 docker-compose 与 docker-compose.yml（覆盖 config/compose-cli.env）"
     echo "  ./update.sh --help            显示帮助信息"
     echo "  ./update.sh --business <名>   仅合并指定 business.d 片段（可重复，同 start.sh）"
     echo "  ./update.sh --service <名>    仅加载指定 service_config.d 片段（可重复，同 start.sh）"
     echo ""
     echo "示例:"
-    echo "  ./update.sh --compose-v2                    使用 V2 主文件更新全部服务"
-    echo "  ./update.sh --compose-v2 g2rain-manager-app  使用 V2 主文件只更新指定服务"
     echo "  ./update.sh g2rain-manager-app   只更新指定服务（使用本地镜像）"
     echo "  ./update.sh g2rain-health-app    只更新健康管理H5服务（使用本地镜像）"
     echo "  ./update.sh mysql                 只更新MySQL服务"
@@ -481,70 +442,43 @@ show_help() {
     echo "选项:"
     echo "  --force-pull     强制拉取最新镜像（更新所有服务时拉取所有镜像，更新指定服务时只拉取该服务镜像）"
     echo "  --cleanup-all    清理所有未使用的 Docker 镜像"
-    echo "  --compose-v2     使用 docker compose + compose-v2/compose.yaml"
-    echo "  --compose-v1     使用 docker-compose + docker-compose.yml（覆盖配置文件）"
-    echo "  --business       与 business.d/README 说明一致"
-    echo "  --service        与 service_config.d/README 说明一致"
+    echo "  --business       与 business.d/README.md 说明一致"
+    echo "  --service        与 service_config.d/README.md 说明一致"
     echo "  --help           显示此帮助信息"
     echo ""
     echo "注意:"
     echo "  更新指定服务时，默认使用本地已构建的镜像，不会检查或拉取其他服务的镜像"
     echo "  如需拉取指定服务的最新镜像，请使用 --force-pull 选项"
-    echo "  business.d/*.yml 与主 compose 合并；默认 CLI 见 config/compose-cli.env（见 scripts/write-compose-cli-preference.sh）。"
+    echo "  使用 Docker Compose V2，将 business.d/*.yml 与根目录 compose.yaml 合并。"
     echo ""
 }
 
 # 主函数
 main() {
-    # shellcheck disable=SC1091
-    source "${ROOT}/compose-cli-preference.inc"
-
-    USE_COMPOSE_V2=0
-    local _compose_cli_override=""
     G2RAIN_BUSINESS_NAMES=""
     G2RAIN_SERVICE_CONFIG_NAMES=""
-    local stripped=()
-
-    while [ $# -gt 0 ]; do
-        case "$1" in
-            --compose-v2)
-                _compose_cli_override="v2"
-                shift
-                ;;
-            --compose-v1)
-                _compose_cli_override="v1"
-                shift
-                ;;
-            --business)
-                if [ -z "${2:-}" ]; then
-                    log_error "--business 需要指定片段名（见 business.d/README）"
-                    exit 1
-                fi
-                G2RAIN_BUSINESS_NAMES="${G2RAIN_BUSINESS_NAMES}${G2RAIN_BUSINESS_NAMES:+ }${2}"
-                shift 2
-                ;;
-            --service)
-                if [ -z "${2:-}" ]; then
-                    log_error "--service 需要指定片段名（见 service_config.d/README）"
-                    exit 1
-                fi
-                G2RAIN_SERVICE_CONFIG_NAMES="${G2RAIN_SERVICE_CONFIG_NAMES}${G2RAIN_SERVICE_CONFIG_NAMES:+ }${2}"
-                shift 2
-                ;;
-            *)
-                stripped+=("$1")
-                shift
-                ;;
-        esac
-    done
-    set -- "${stripped[@]}"
-
     local force_pull=false
     local service_name=""
     local cleanup_all=false
 
     while [ $# -gt 0 ]; do
         case "$1" in
+            --business)
+                if [[ -z "${2:-}" || "$2" == --* ]]; then
+                    log_error "--business 需要指定片段名（见 business.d/README.md）"
+                    exit 1
+                fi
+                G2RAIN_BUSINESS_NAMES="${G2RAIN_BUSINESS_NAMES}${G2RAIN_BUSINESS_NAMES:+ }${2}"
+                shift 2
+                ;;
+            --service)
+                if [[ -z "${2:-}" || "$2" == --* ]]; then
+                    log_error "--service 需要指定片段名（见 service_config.d/README.md）"
+                    exit 1
+                fi
+                G2RAIN_SERVICE_CONFIG_NAMES="${G2RAIN_SERVICE_CONFIG_NAMES}${G2RAIN_SERVICE_CONFIG_NAMES:+ }${2}"
+                shift 2
+                ;;
             --help)
                 show_help
                 exit 0
@@ -557,18 +491,23 @@ main() {
                 cleanup_all=true
                 shift
                 ;;
+            -*)
+                log_error "未知参数: $1，请使用 --help 查看用法"
+                exit 1
+                ;;
             *)
-                if [ -z "$service_name" ]; then
-                    service_name="$1"
-                    log_info "将更新服务: $service_name"
+                if [[ -n "$service_name" ]]; then
+                    log_error "一次只能指定一个服务"
+                    exit 1
                 fi
+                service_name="$1"
+                log_info "将更新服务: $service_name"
                 shift
                 ;;
         esac
     done
 
     cd "$ROOT" || exit 1
-    g2rain_resolve_use_compose_v2 "$ROOT" "$_compose_cli_override"
     COMPOSE_DEPLOY_ROOT="$ROOT"
     G2RAIN_DEPLOY_ROOT="$ROOT"
     # shellcheck disable=SC1091

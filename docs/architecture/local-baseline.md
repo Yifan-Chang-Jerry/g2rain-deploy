@@ -5,7 +5,7 @@
 ## 基线约束
 
 - Shell 脚本使用 Bash 严格模式，生命周期入口为初始化、启动、停止和更新四类命令。
-- 同时维护 Docker Compose V1 与 V2 主配置；命令行选项优先于持久化 CLI 偏好。
+- 只使用 Docker Compose V2 和仓库根目录的 `compose.yaml`。
 - 主 Compose 始终先加载，`business.d` 片段随后合并。
 - `services.conf` 定义默认源码构建映射，`service_config.d` 按 Compose 服务名追加或覆盖。
 - 环境模板不得作为生产配置直接使用；凭据和密钥必须由部署环境安全注入。

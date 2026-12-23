@@ -1,5 +1,5 @@
 # CMS 后端（g2rain-cms）与 CMS 控制台子应用（g2rain-cms-app）。
-# 与主 docker-compose.yml / compose-v2/compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
+# 与根目录 compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
 services:
   g2rain-cms-app:
     image: g2rain/g2rain-cms-app:latest

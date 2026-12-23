@@ -34,7 +34,7 @@ G2rain 平台标准化部署与环境编排仓库，负责基础设施、后端�
 
 ## 项目简介
 
-本仓库位于 G2rain 平台交付与运维层，以 Bash 和 Docker Compose 组装 MySQL、Redis、Nacos、Kafka、Nginx、平台后端、微前端主应用及子应用。它同时维护 Compose V1/V2 两套主编排，并允许通过独立片段扩展业务服务和源码构建映射。
+本仓库位于 G2rain 平台交付与运维层，以 Bash 和 Docker Compose 组装 MySQL、Redis、Nacos、Kafka、Nginx、平台后端、微前端主应用及子应用。部署脚本统一使用 Docker Compose V2 和根目录 `compose.yaml`，通过独立片段扩展业务服务和源码构建映射。
 
 本仓库不实现各服务的业务逻辑，也不替代生产级 Secret 管理、备份恢复、集群调度与高可用方案。
 
@@ -43,9 +43,8 @@ G2rain 平台标准化部署与环境编排仓库，负责基础设施、后端�
 | 能力 | 说明 |
 | --- | --- |
 | 首次初始化 | `init-once.sh` 准备 `.env`、可选证书、数据库初始化配置、源码目录和服务镜像。 |
-| 生命周期管理 | `start.sh`、`stop.sh` 统一处理 Compose 选择、配置合并、依赖检查、健康等待与服务启停。 |
+| 生命周期管理 | `start.sh`、`stop.sh` 统一处理配置合并、依赖检查、健康等待与服务启停。 |
 | 服务更新 | `update.sh` 支持全量或按 Compose 服务名同步源码、执行构建或拉取镜像并重建容器。 |
-| 双 Compose 栈 | 支持 `docker-compose` + `docker-compose.yml`，以及 `docker compose` + `compose-v2/compose.yaml`。 |
 | 业务扩展 | `business.d/*.yml` 在主 Compose 后合并，可增加 CMS 或其他业务模块。 |
 | 服务映射扩展 | `service_config.d/*.conf` 可追加或按 Compose 服务名覆盖 `services.conf` 中的源码构建映射。 |
 | 交付配置 | `config/` 管理 MySQL 初始化、Redis、Nacos、Nginx、SSL 和前端应用密钥材料。 |
@@ -59,12 +58,14 @@ G2rain 平台标准化部署与环境编排仓库，负责基础设施、后端�
 - 平台后端：`g2rain-infra`、`g2rain-basis`、`g2rain-iam`、`g2rain-department`、`g2rain-member`
 - 前端：`g2rain-main-shell`、`g2rain-infra-app`、`g2rain-manager-app`、`g2rain-department-app`、`g2rain-member-app`
 
-默认业务片段：
+默认合并以下 6 个业务片段，共 27 个服务。
 
 - `business.d/g2rain-cms.yml` 增加 `g2rain-cms` 和 `g2rain-cms-app`
 - `business.d/g2rain-admin-shell.yml` 增加 `g2rain-admin-shell`（入口 `/admin/`）
 - `business.d/g2rain-chat-shell.yml` 增加 `g2rain-chat-shell`（入口 `/chat/`）
 - `business.d/g2rain-knowledge.yml` 增加 `docling-serve`、`milvus` 和 `g2rain-knowledge`
+- `business.d/g2rain-agent.yml` 增加 `g2rain-agent-runtime`、`g2rain-agent-studio` 和 `g2rain-mcp-registry`
+- `business.d/g2rain-model.yml` 增加 `g2rain-model-nexus`
 
 ```mermaid
 flowchart TD
@@ -88,7 +89,7 @@ flowchart TD
 - Linux 或兼容 Bash 的执行环境
 - Git
 - Docker Engine
-- Docker Compose V1 或 V2
+- Docker Compose V2 插件，使用 `docker compose version` 确认可用
 - JDK 与 Maven（初始化脚本会检查，源码镜像构建需要）
 - OpenSSL（仅生成 SSL/应用密钥时需要）
 - 足够的磁盘空间、内存、开放端口和持久化目录
@@ -106,17 +107,10 @@ cp env.example .env
 ### 2. 检查 Compose 配置
 
 ```shell
-docker compose --env-file .env -f docker-compose.yml config
+docker compose --env-file .env -f compose.yaml config --quiet
 ```
 
-使用 V2 主配置时：
-
-```shell
-docker compose --env-file .env \
-  -f compose-v2/compose.yaml \
-  --project-directory . \
-  config
-```
+上面的命令只校验主配置。启动、停止和更新脚本默认还会合并 `business.d/*.yml`。已有部署请先阅读[升级说明](docs/operations/lifecycle.md#升级已有部署)，核对项目名和审计数据处理要求。
 
 ### 3. 首次初始化
 
@@ -130,7 +124,7 @@ docker compose --env-file .env \
 
 ```shell
 ./start.sh
-docker compose -f docker-compose.yml ps
+docker compose -f compose.yaml ps --all
 ```
 
 启动脚本先启动 MySQL 与 Redis，再等待 MySQL、Redis、Nacos、Kafka 健康，最后启动完整服务栈。启动后还应检查容器日志、HTTPS 入口、登录和核心服务调用。
@@ -140,21 +134,25 @@ docker compose -f docker-compose.yml ps
 | 文件或目录 | 作用 | 关键规则 |
 | --- | --- | --- |
 | `env.example` / `.env` | 平台地址、端口、中间件与运行参数 | `.env` 不应提交；生产环境必须替换所有示例凭据。 |
-| `config/compose-cli.env` | 默认 Compose CLI 偏好 | 命令行 `--compose-v1`/`--compose-v2` 优先。 |
-| `docker-compose.yml` | Compose V1 主编排 | 主文件始终最先加载。 |
-| `compose-v2/compose.yaml` | Compose V2 主编排 | 使用 V2 时需保持与 V1 的服务语义一致。 |
+| `compose.yaml` | 唯一主编排 | 脚本先加载该文件，再按顺序追加业务片段。 |
+| `compose.fragment.gateway-webmvc.yml` | 可选 WebMVC 网关 | 复制到 `business.d/gateway-webmvc.yml` 后生效，默认网关为 WebFlux。 |
 | `business.d/*.yml` | 业务 Compose 扩展 | 默认加载全部；`--business <name>` 可重复并限定片段。 |
 | `services.conf` | 默认源码构建映射 | 格式为 `repo|dir|compose_service|build_cmd`。 |
 | `service_config.d/*.conf` | 服务映射扩展 | 相同 `compose_service` 后加载项整行覆盖；文件会被 Shell `source`。 |
 
 业务片段和服务配置目录的默认扫描没有显式排序。存在覆盖关系时，应使用重复的 `--business` 或 `--service` 参数显式指定所需片段和顺序。
 
-Compose CLI 偏好可通过以下命令探测并写入：
+### Kafka 审计
 
-```shell
-./scripts/write-compose-cli-preference.sh --dry-run
-./scripts/write-compose-cli-preference.sh --write
-```
+默认 WebFlux 网关向 `gateway.exchange.event` 发送审计事件，Basis 消费后写入 `audit_event` 表。以下三项可在 `.env` 配置，留空时使用默认值。
+
+| 变量 | 默认值 | 作用 |
+| --- | --- | --- |
+| `SPRING_KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` | Gateway 和 Basis 共用的 Kafka 地址 |
+| `SPRING_KAFKA_ENABLED` | `true` | 控制网关事件发送 |
+| `G2RAIN_AUDIT_EVENT_ENABLED` | `true` | 控制 Basis 监听器注册 |
+
+启用前请核对[审计数据安全要求](docs/security/secrets-and-data.md)和[收发验证步骤](docs/development/testing.md)。调整开关或地址后需重建相应容器。
 
 ## 部署命令
 
@@ -171,7 +169,6 @@ Compose CLI 偏好可通过以下命令探测并写入：
 
 ```shell
 ./start.sh
-./start.sh --compose-v2
 ./start.sh --business g2rain-cms
 ./start.sh --business <name> --service <name>
 ./start.sh kafka
@@ -212,12 +209,7 @@ Compose CLI 偏好可通过以下命令探测并写入：
 
 ## 验证
 
-| 检查 | 命令 | 当前结果 |
-| --- | --- | --- |
-| Shell 语法 | `bash -n <script>` | 2026-09-06 检查 10 个 Shell/Include 文件，全部通过。 |
-| Compose V1 | `docker compose --env-file env.example -f docker-compose.yml config` | 主配置及默认 CMS 合并配置解析通过；`version` 属性产生已过时警告。 |
-| Compose V2 | `docker compose --env-file env.example -f compose-v2/compose.yaml --project-directory . config` | 主配置及默认 CMS 合并配置解析通过。 |
-| 运行时部署 | `./start.sh` 后执行健康与业务冒烟检查 | 本轮未执行，不能据静态验证声称整套平台运行成功。 |
+在仓库根目录运行 `./scripts/check-compose.sh`（需要 Bash、Docker Compose V2 和 jq）。它检查 Shell 语法、主配置、业务片段、WebMVC 覆盖及 Kafka 审计环境变量，不启动容器。服务健康和审计落库需单独验证。
 
 验证策略详见 [工程验证文档](docs/development/testing.md)。
 
@@ -239,12 +231,12 @@ Compose CLI 偏好可通过以下命令探测并写入：
 | 模块 | 职责 |
 | --- | --- |
 | `init-once.sh` | 创建环境、可选生成证书、同步源码、执行镜像构建并管理安装标记。 |
-| `start.sh` | 选择 Compose 栈、检查配置与镜像、等待基础设施健康并启动服务。 |
+| `start.sh` | 检查配置与镜像、等待基础设施健康并启动服务。 |
 | `stop.sh` | 停止当前合并栈；显式参数可执行额外清理。 |
 | `update.sh` | 全量或按服务更新源码/镜像、重建容器并可选清理镜像。 |
-| `compose-*.inc` | 解析 CLI 偏好，组织主 Compose 与业务片段的参数链。 |
+| `compose-merge.inc` | 检查 Compose V2 和主文件，按顺序合并业务片段。 |
 | `services.conf` / `services-merge.inc` | 定义并合并仓库、源码目录、Compose 服务与构建命令。 |
-| `business.d` | 提供可选业务服务编排，默认包含 CMS、Admin Shell 与 Knowledge。 |
+| `business.d` | 提供可选业务服务编排，默认包含 CMS、Admin Shell、Chat Shell、Knowledge、Agent 和 Model。 |
 | `service_config.d` | 按环境或业务模块追加、覆盖源码构建映射。 |
 | `config` | 提供中间件、数据库初始化、Nginx、SSL 与应用密钥配置。 |
 
@@ -253,7 +245,7 @@ Compose CLI 偏好可通过以下命令探测并写入：
 本仓库负责：
 
 - 维护平台部署拓扑、环境装配和服务生命周期脚本
-- 维护源码构建映射、Compose V1/V2 兼容及业务片段扩展机制
+- 维护源码构建映射、主编排及业务片段扩展机制
 - 提供本地、演示或私有化环境的标准部署入口
 
 本仓库不负责：
@@ -267,7 +259,7 @@ Compose CLI 偏好可通过以下命令探测并写入：
 
 | 问题 | 可能原因 | 处理建议 |
 | --- | --- | --- |
-| Compose 命令不可用 | V1/V2 未安装或 CLI 偏好与本机不一致 | 运行偏好探测脚本，或显式使用 `--compose-v1`/`--compose-v2`。 |
+| Compose 命令不可用 | Docker CLI 缺少 Compose 插件 | 安装 Docker Compose V2，执行 `docker compose version` 验证。 |
 | Compose 合并结果异常 | 业务片段重复定义服务，或依赖默认扫描顺序 | 使用 `docker compose ... config` 检查最终结果，并显式指定片段顺序。 |
 | 服务镜像构建失败 | Git 访问、JDK/Maven、源码目录或目标仓库 `build.sh` 异常 | 检查 `services.conf`、扩展映射、仓库日志和构建工具。 |
 | 平台服务未就绪 | MySQL、Redis、Nacos、Kafka 未健康，或端口/卷/权限异常 | 查看 Compose 状态与容器日志，先恢复基础设施。 |
@@ -277,11 +269,11 @@ Compose CLI 偏好可通过以下命令探测并写入：
 
 ## 关联仓库
 
-`services.conf` 和默认 Compose 当前编排 Gateway、Infra、Basis、IAM、Department、Member、Main Shell 及多个前端应用；`business.d/g2rain-cms.yml` 追加 CMS 后端和 CMS App；`business.d/g2rain-admin-shell.yml` 追加 Admin Shell（`/admin/`）；`business.d/g2rain-chat-shell.yml` 追加 Chat Shell（`/chat/`）；`business.d/g2rain-knowledge.yml` 追加 Docling、Milvus 与 Knowledge。本仓库只负责组装和生命周期管理，各项目仍独立负责自身构建与运行行为。
+`services.conf` 维护各服务的源码仓库、目录和构建命令。完整服务清单见[部署拓扑](docs/architecture/topology.md)。各项目独立负责自身构建与运行行为。
 
 ## 参与贡献
 
-欢迎通过 Issue、文档改进、功能建议和代码提交参与贡献。部署变更应保持单一目的，同时验证两套 Compose、相关业务片段和 Shell 语法；涉及数据、密钥或清理行为时，请在 Pull Request 中说明影响与回滚方案。
+欢迎通过 Issue、文档改进、功能建议和代码提交参与贡献。部署变更应保持单一目的，验证根目录 `compose.yaml`、相关业务片段和 Shell 语法；涉及数据、密钥或清理行为时，请在 Pull Request 中说明影响与回滚方案。
 
 ## 许可证
 

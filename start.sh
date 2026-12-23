@@ -63,46 +63,6 @@ wait_core_services_healthy() {
     return 1
 }
 
-# Compose 文件路径（与 USE_COMPOSE_V2 / SCRIPT_DIR 配合；需在 main 中设置 SCRIPT_DIR 后使用）
-compose_file_for_stack() {
-    if [ "${USE_COMPOSE_V2:-0}" = 1 ]; then
-        echo "${SCRIPT_DIR}/compose-v2/compose.yaml"
-    else
-        echo "${SCRIPT_DIR}/docker-compose.yml"
-    fi
-}
-
-# 统一调用由 main() 中 source compose-merge.inc 后定义的 dc() 转发至 g2rain_dc（主 compose + business.d/*.yml）
-
-# 检查Docker和Docker Compose是否安装
-check_dependencies() {
-    log_info "检查依赖环境..."
-    
-    if ! command -v docker &> /dev/null; then
-        log_error "Docker未安装，请先安装Docker"
-        exit 1
-    fi
-
-    if [ "${USE_COMPOSE_V2:-0}" = 1 ]; then
-        if ! docker compose version &> /dev/null; then
-            log_error "未检测到 Docker Compose V2 插件（docker compose），请安装、或改用 config/compose-cli.env 设为 0、或传入 --compose-v1"
-            exit 1
-        fi
-        if [ ! -f "${SCRIPT_DIR}/compose-v2/compose.yaml" ]; then
-            log_error "未找到 ${SCRIPT_DIR}/compose-v2/compose.yaml"
-            exit 1
-        fi
-        log_info "使用 Compose V2: compose-v2/compose.yaml"
-    else
-        if ! command -v docker-compose &> /dev/null; then
-            log_error "Docker Compose 未安装（未找到 docker-compose）；请安装、或运行 ./scripts/write-compose-cli-preference.sh 写入 V2、或传入 --compose-v2"
-            exit 1
-        fi
-    fi
-    
-    log_success "依赖环境检查通过"
-}
-
 # 检查环境变量文件
 check_env_file() {
     local platform_host="${1:-}"
@@ -256,7 +216,7 @@ compose_image_for_service() {
         '
         return 0
     fi
-    yml="$(compose_file_for_stack)"
+    yml="$(g2rain_compose_base_file)"
     if [[ ! -f "$yml" ]]; then
         echo ""
         return 0
@@ -413,7 +373,7 @@ check_images_exist() {
     local images=$(dc config --images 2>/dev/null)
     local exit_code=$?
     
-    # 方法2: 如果方法1失败，从docker-compose config输出中提取镜像
+    # 方法2: 如果方法1失败，从 docker compose config 输出中提取镜像
     if [ -z "$images" ] || [ $exit_code -ne 0 ]; then
         log_info "尝试从 compose 配置中提取镜像列表..."
         local config_output=$(dc config 2>&1)
@@ -422,7 +382,7 @@ check_images_exist() {
         if [ $config_exit_code -eq 0 ] && [ -n "$config_output" ]; then
             images=$(echo "$config_output" | grep -E "^\s+image:" | sed 's/.*image:\s*//' | sed 's/^[[:space:]]*//' | sed 's/[[:space:]]*$//' | sort -u)
         elif [ $config_exit_code -ne 0 ]; then
-            log_warning "docker-compose config 执行失败，错误信息: $(echo "$config_output" | head -n 3)"
+            log_warning "docker compose config 执行失败，错误信息: $(echo "$config_output" | head -n 3)"
         fi
     fi
     
@@ -562,7 +522,7 @@ check_services() {
     elif [ "$kafka_h" = "missing" ]; then
         log_info "Kafka 容器未运行（若未使用消息队列可忽略）"
     else
-        log_warning "Kafka 健康状态: ${kafka_h}，请稍后检查或查看日志: dc logs kafka"
+        log_warning "Kafka 健康状态: ${kafka_h}，请稍后检查或查看日志: $(g2rain_compose_cli_hint) logs kafka"
     fi
     
     # 显示服务状态
@@ -587,16 +547,9 @@ show_access_info() {
     echo "管理命令:"
     local _hint
     _hint="$(g2rain_compose_cli_hint)"
-    if [ "${USE_COMPOSE_V2:-0}" = 1 ]; then
-        echo "  查看日志: ${_hint} logs -f"
-        echo "  停止栈:   ${_hint} down"
-        echo "  重启服务: ${_hint} restart"
-        echo "  （./stop.sh 与根目录 docker-compose.yml 及 business 叠加层对齐；纯 V2 栈亦可手动使用上表命令）"
-    else
-        echo "  查看日志: ${_hint} logs -f"
-        echo "  停止服务: ./stop.sh"
-        echo "  重启服务: ${_hint} restart"
-    fi
+    echo "  查看日志: ${_hint} logs -f"
+    echo "  停止服务: ${_hint} stop"
+    echo "  重启服务: ${_hint} restart"
     echo "  更新服务: ./update.sh"
     echo ""
 }
@@ -604,51 +557,46 @@ show_access_info() {
 # 主函数
 main() {
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    # shellcheck disable=SC1091
-    source "${SCRIPT_DIR}/compose-cli-preference.inc"
-
-    USE_COMPOSE_V2=0
-    local _compose_cli_override=""
-
-    # 先剥离 --compose-v2、--compose-v1、--business <名>、--service <名>，便于与 --host/--port 等任意顺序组合
     G2RAIN_BUSINESS_NAMES=""
     G2RAIN_SERVICE_CONFIG_NAMES=""
-    local stripped=()
+    local platform_host="" platform_port="" action="" ssl_ip=""
     while [ $# -gt 0 ]; do
+        if [[ -n "$action" && ( "$1" == kafka || "$1" == --generate-ssl ) ]]; then
+            log_error "只能指定一个启动动作"
+            exit 1
+        fi
         case "$1" in
-            --compose-v2)
-                _compose_cli_override="v2"
-                shift
+            --help)
+                action=--help
+                break
                 ;;
-            --compose-v1)
-                _compose_cli_override="v1"
-                shift
-                ;;
-            --business)
-                if [ -z "${2:-}" ]; then
-                    log_error "--business 需要指定片段名（见 business.d/README）"
+            --business|--service|--host|--port|--generate-ssl)
+                if [[ -z "${2:-}" || "$2" == --* ]]; then
+                    log_error "$1 需要参数"
                     exit 1
                 fi
-                G2RAIN_BUSINESS_NAMES="${G2RAIN_BUSINESS_NAMES}${G2RAIN_BUSINESS_NAMES:+ }${2}"
+                case "$1" in
+                    --business) G2RAIN_BUSINESS_NAMES="${G2RAIN_BUSINESS_NAMES}${G2RAIN_BUSINESS_NAMES:+ }$2" ;;
+                    --service) G2RAIN_SERVICE_CONFIG_NAMES="${G2RAIN_SERVICE_CONFIG_NAMES}${G2RAIN_SERVICE_CONFIG_NAMES:+ }$2" ;;
+                    --host) platform_host="$2" ;;
+                    --port) platform_port="$2" ;;
+                    --generate-ssl)
+                        action="$1"
+                        ssl_ip="$2"
+                        ;;
+                esac
                 shift 2
                 ;;
-            --service)
-                if [ -z "${2:-}" ]; then
-                    log_error "--service 需要指定片段名（见 service_config.d/README）"
-                    exit 1
-                fi
-                G2RAIN_SERVICE_CONFIG_NAMES="${G2RAIN_SERVICE_CONFIG_NAMES}${G2RAIN_SERVICE_CONFIG_NAMES:+ }${2}"
-                shift 2
+            kafka)
+                action="$1"
+                shift
                 ;;
             *)
-                stripped+=("$1")
-                shift
+                log_error "未知参数: $1，请使用 --help 查看用法"
+                exit 1
                 ;;
         esac
     done
-    set -- "${stripped[@]}"
-
-    g2rain_resolve_use_compose_v2 "$SCRIPT_DIR" "$_compose_cli_override"
 
     COMPOSE_DEPLOY_ROOT="$SCRIPT_DIR"
     # shellcheck disable=SC1091
@@ -660,29 +608,18 @@ main() {
     echo "=========================================="
     echo ""
     
-    # 处理命令行参数
-    case "${1:-}" in
+    cd "$SCRIPT_DIR" || exit 1
+    case "$action" in
         --generate-ssl)
-            cd "$SCRIPT_DIR" || exit 1
-            if [ -z "$2" ]; then
-                log_error "请提供服务器IP地址"
-                echo ""
-                echo "用法: $0 --generate-ssl <IP地址>"
-                echo "示例: $0 --generate-ssl 192.168.1.100"
-                echo ""
-                exit 1
-            fi
-            generate_ssl_certificate "$2"
+            generate_ssl_certificate "$ssl_ip"
             exit $?
             ;;
         --help)
             echo "G2Rain部署启动脚本使用说明:"
             echo ""
             echo "用法:"
-            echo "  $0                   启动所有服务（docker-compose + 根目录 docker-compose.yml，或由 config/compose-cli.env 指定）"
+            echo "  $0                   启动所有服务（Docker Compose V2，根目录 compose.yaml）"
             echo "  $0 kafka             仅启动 Kafka（不校验 SSL，不启动其它服务；需默认 compose 含 kafka 服务）"
-            echo "  $0 --compose-v2      强制使用 Docker Compose V2 插件与 compose-v2/compose.yaml"
-            echo "  $0 --compose-v1      强制使用 docker-compose 与 docker-compose.yml（覆盖 config/compose-cli.env）"
             echo "  $0 --business <名>  仅合并 business.d/<名>.yml（可重复）；默认合并该目录下全部 .yml"
             echo "  $0 --service <名>   仅加载 service_config.d/<名>.conf（可重复）；默认扫描该目录下全部 .conf"
             echo "  $0 --host <HOST> --port <PORT>  启动服务并在首次生成 .env 时写入平台地址"
@@ -691,78 +628,32 @@ main() {
             echo ""
             echo "示例:"
             echo "  $0 --host 43.138.13.145 --port 10080"
-            echo "  $0 --compose-v2 --host 43.138.13.145 --port 10080"
             echo "  $0 --generate-ssl 192.168.1.100  生成包含指定IP的SSL证书"
             echo "  $0 kafka              仅拉起 Kafka 容器（联调常用，不要求 SSL）"
             echo ""
-            echo "可选: config/compose-cli.env 控制默认 CLI（见 config/compose-cli.env.example）；./scripts/write-compose-cli-preference.sh 可探测并写入。"
-            echo "可选: 在 business.d/ 放置 *.yml 业务片段，与主 compose 合并（与 ./stop.sh、./update.sh 使用相同 -f 链，见 business.d/README）。"
+            echo "可选: 在 business.d/ 放置 *.yml 业务片段，与主 compose 合并（与 ./stop.sh、./update.sh 使用相同 -f 链，见 business.d/README.md）。"
             echo ""
             exit 0
             ;;
         kafka)
-            cd "$SCRIPT_DIR" || exit 1
-            check_dependencies
-            check_env_file
+            g2rain_check_compose
+            check_env_file "$platform_host" "$platform_port"
+            if ! dc config --services | grep -qx 'kafka'; then
+                log_error "无法解析 Compose 配置或未定义 kafka 服务，请检查 compose.yaml 和业务片段"
+                exit 1
+            fi
             create_directories
             set_permissions
-            if dc config --services 2>/dev/null | grep -qx 'kafka'; then
-                :
-            else
-                local compose_yml frag found_kafka=1
-                compose_yml="$(compose_file_for_stack)"
-                if grep -qE '^[[:space:]]+kafka:' "$compose_yml" 2>/dev/null; then
-                    found_kafka=0
-                fi
-                if [ "$found_kafka" -ne 0 ]; then
-                    while IFS= read -r frag || [ -n "$frag" ]; do
-                        [ -z "$frag" ] && continue
-                        [ -f "$frag" ] || continue
-                        if grep -qE '^[[:space:]]+kafka:' "$frag" 2>/dev/null; then
-                            found_kafka=0
-                            break
-                        fi
-                    done < <(g2rain_business_yml_paths 2>/dev/null) || true
-                fi
-                if [ "$found_kafka" -ne 0 ]; then
-                    log_error "当前合并后的 Compose 未定义 kafka 服务"
-                    log_info "请确认 docker-compose.yml、compose-v2/compose.yaml 或 business.d/*.yml 中含 kafka"
-                    exit 1
-                fi
-            fi
             log_info "仅启动中间件: kafka（不校验 SSL，不启动其它服务）"
             log_info "拉取 kafka 服务镜像（若已存在则较快返回）..."
             dc pull kafka || log_warning "docker pull kafka 未完全成功，仍将尝试 up（可能使用本地缓存镜像）"
             dc up -d --remove-orphans kafka
-            log_success "Kafka 已提交启动，查看状态: dc ps"
+            log_success "Kafka 已提交启动，查看状态: $(g2rain_compose_cli_hint) ps"
             dc ps
             exit 0
             ;;
         *)
-            cd "$SCRIPT_DIR" || exit 1
-
-            # 解析可选参数（用于首次生成 .env 时写入平台地址）
-            local platform_host=""
-            local platform_port=""
-
-            while [ $# -gt 0 ]; do
-                case "$1" in
-                    --host)
-                        platform_host="${2:-}"
-                        shift 2
-                        ;;
-                    --port)
-                        platform_port="${2:-}"
-                        shift 2
-                        ;;
-                    *)
-                        shift
-                        ;;
-                esac
-            done
-
-            # 正常启动流程
-            check_dependencies
+            g2rain_check_compose
             check_env_file "$platform_host" "$platform_port"
 
             if [ ! -f "${SCRIPT_DIR}/.g2rain-deploy-install.done" ]; then

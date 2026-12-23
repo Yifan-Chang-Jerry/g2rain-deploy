@@ -3,7 +3,7 @@
 
 约定
 ----
-- 本目录下扩展名为 `.yml` 的文件会在 start / stop / update 时按「主 docker-compose.yml（或 compose-v2 主文件）之后追加 -f」合并加载；不排序。
+- 启动、停止和更新脚本先加载根目录 `compose.yaml`，再按 Bash 文件名展开顺序通过 `-f` 追加本目录的 `*.yml` 文件。
 - 仓库默认提供 **`g2rain-cms.yml`**（**`g2rain-cms`**、**`g2rain-cms-app`**）、**`g2rain-admin-shell.yml`**（**`g2rain-admin-shell`**，Context Path `/admin`）、**`g2rain-chat-shell.yml`**（**`g2rain-chat-shell`**，Context Path `/chat`）、**`g2rain-knowledge.yml`**（**`docling-serve`**、**`milvus`**、**`g2rain-knowledge`**）、**`g2rain-agent.yml`**（**`g2rain-agent-runtime`**、**`g2rain-agent-studio`**、**`g2rain-mcp-registry`**）与 **`g2rain-model.yml`**（**`g2rain-model-nexus`**），与主 compose 中的网络、MySQL 初始化等配合使用；勿在主 compose 中重复定义同名 service。
 - 请勿在多个片段中重复定义同一 service 名，合并结果由 Compose 覆盖规则决定，易产生非预期行为。
 
@@ -21,4 +21,4 @@
   ./stop.sh --business tenant-a --cleanup
   ./update.sh g2rain-manager-app --business tenant-a
 
-将根目录 **`docker-compose.fragment.gateway-webmvc.yml`** 复制到本目录（如 **`gateway-webmvc.yml`**）可切换为 WebMVC 网关镜像；详见仓库根 **`README.md`**「网关 WebMVC 与 business.d 合并片段」。
+将根目录 **`compose.fragment.gateway-webmvc.yml`** 复制到本目录（如 **`gateway-webmvc.yml`**）可切换为 WebMVC 网关镜像。如设置了 `GATEWAY_IMAGE`，请一并核对镜像。

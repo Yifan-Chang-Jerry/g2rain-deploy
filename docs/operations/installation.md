@@ -3,7 +3,7 @@
 ## 前置检查
 
 - 在受控 Linux 主机或兼容 Bash 环境执行。
-- 安装 Git、Docker、Docker Compose、JDK 和 Maven。
+- 安装 Git、Docker、Docker Compose V2 插件、JDK 和 Maven。执行 `docker compose version`，确认仓库根目录存在 `compose.yaml`。
 - 复制 `env.example` 为 `.env`，替换所有密码、Token、主机和端口。
 - 确认当前 Docker Context、磁盘空间、开放端口和持久化目录。
 - 为源码仓库准备访问权限，审查 `services.conf` 及扩展片段中的构建命令。

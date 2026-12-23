@@ -26,4 +26,4 @@
 
 ## 当前验证
 
-2026-09-06 已完成 10 个 Shell/Include 文件的 Bash 语法检查。2026-10-08 将 `docling-serve`、`milvus`、`g2rain-knowledge` 迁入 `business.d/g2rain-knowledge.yml`；主配置静态解析为 16 个服务，默认合并全部业务片段（CMS + Admin Shell + Knowledge）为 22 个服务。同日为主服务补充测试环境 `deploy.resources` 与 JDK 25 `JAVA_TOOL_OPTIONS`。未启动容器、未验证运行时健康状态，也未执行安装、更新、停止或清理操作。
+在仓库根目录执行 `./scripts/check-compose.sh`。Docker Compose V2 解析 `compose.yaml` 得到 16 个服务，默认合并 6 个业务片段后共 27 个服务。检查包括 Kafka 地址和两个独立审计开关的默认值、空值与覆盖值。容器健康、实际镜像和数据库写入需按[验证策略](development/testing.md)另行验收。

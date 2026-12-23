@@ -1,0 +1,7 @@
+# 使用 WebMVC 网关镜像，保留主配置中的网关服务名与环境变量。
+# 可复制本文件到 business.d/gateway-webmvc.yml，或在仓库根目录手动合并：
+# docker compose -f compose.yaml -f compose.fragment.gateway-webmvc.yml up -d
+# 若已设置 GATEWAY_IMAGE，该变量优先于本片段的默认镜像。
+services:
+  g2rain-gateway:
+    image: ${GATEWAY_IMAGE:-g2rain/g2rain-gateway-webmvc:latest}

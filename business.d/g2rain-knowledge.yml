@@ -1,5 +1,5 @@
 # 知识库：Docling Serve、Milvus Standalone、g2rain-knowledge。
-# 与主 docker-compose.yml / compose-v2/compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
+# 与根目录 compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
 # 片段文件无法引用主文件 YAML 锚点，资源上限在本文件内联声明。
 services:
   # 文档解析：仅供 g2rain-knowledge 在内部网络调用，不暴露宿主机端口。

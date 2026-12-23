@@ -14,16 +14,15 @@
 ## 安全验证
 
 ```shell
-bash -n init-once.sh start.sh stop.sh update.sh
-docker compose --env-file env.example -f docker-compose.yml config
-docker compose --env-file env.example -f compose-v2/compose.yaml --project-directory . config
+docker compose --env-file env.example -f compose.yaml config --quiet
+./scripts/check-compose.sh  # 需要 jq
 ```
 
 以上仅做静态解析；运行部署命令前还必须检查 `.env`、目标 Docker Context、数据备份和服务清单。
 
 ## 完成标准
 
-- V1/V2 编排和业务片段保持一致，服务映射可解析。
+- 根目录 `compose.yaml` 与业务片段可通过 Docker Compose V2 合并，服务映射可解析。
 - Shell 语法与 Compose 配置验证通过。
 - 不提交真实凭据、生产私钥、运行时 `.env`、日志、数据、源码 checkout 或安装标记。
 - 明确说明是否真正启动过容器、验证过健康状态或执行过回滚。
