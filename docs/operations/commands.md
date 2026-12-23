@@ -15,7 +15,6 @@
 
 ```shell
 ./start.sh
-./start.sh --compose-v2
 ./start.sh --business <name> --service <name>
 ./start.sh --host <host> --port <port>
 ./start.sh --generate-ssl <ip>
@@ -41,4 +40,4 @@
 ./update.sh --cleanup-all
 ```
 
-所有生命周期命令还支持 `--compose-v1`/`--compose-v2`；业务和服务片段参数可重复。执行前使用各脚本的 `--help` 核对当前实现。
+统一使用 Docker Compose V2 和根目录 `compose.yaml`。启动、停止、更新均可重复传入 `--business <name>` 选择业务片段。初始化、启动和更新均可重复传入 `--service <name>` 选择构建映射。升级旧命令时移除 Compose 版本选择参数。

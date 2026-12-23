@@ -2,7 +2,7 @@
 
 ## 首次初始化
 
-1. 校验 Docker、Compose、Git、Maven 和 JDK。
+1. 校验 Docker、Compose V2 插件、根目录 `compose.yaml`、Git、Maven 和 JDK。
 2. 从模板创建或更新 `.env` 中的平台地址。
 3. 可选生成 SSL 证书并处理数据库初始化 SQL 占位符。
 4. 合并服务映射，在 `codes/` 下克隆或快进更新仓库。
@@ -11,7 +11,7 @@
 
 ## 启动
 
-1. 解析 Compose CLI、业务片段和服务映射。
+1. 检查 Compose V2，按顺序加载 `compose.yaml`、业务片段和服务映射。
 2. 准备目录、权限、环境与证书。
 3. 拉取缺失的第三方基础镜像，并尝试从源码构建缺失的 G2rain 镜像。
 4. 启动基础设施、等待健康，再启动完整服务栈。

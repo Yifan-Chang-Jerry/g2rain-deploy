@@ -1,5 +1,5 @@
 # g2rain-chat-shell（Chat Shell，Context Path /chat）
-# 与主 docker-compose.yml / compose-v2/compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
+# 与根目录 compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
 # 启动：默认加载本目录全部 .yml；或 ./start.sh --business g2rain-chat-shell（可与 g2rain-cms 并用）
 services:
   g2rain-chat-shell:

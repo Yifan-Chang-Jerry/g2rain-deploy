@@ -1,5 +1,5 @@
 # Agent：g2rain-agent-runtime、g2rain-agent-studio、g2rain-mcp-registry。
-# 与主 docker-compose.yml / compose-v2/compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
+# 与根目录 compose.yaml 合并加载；网络 g2rain-network 由主文件定义。
 # 片段文件无法引用主文件 YAML 锚点，资源上限在本文件内联声明。
 services:
   g2rain-agent-runtime:

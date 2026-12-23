@@ -52,6 +52,7 @@ usage() {
   ./init-once.sh [--service <名> ...] [--host HOST] [--port PORT] ...
 
 说明:
+  - 需要 Docker Compose V2 插件和根目录 compose.yaml。
   - 依据 services.conf（及 service_config.d 片段）克隆/更新 GitHub 仓库到 CODES_DIR（默认同目录下 codes/）。
   - 默认在克隆后依次执行各仓的 build 脚本（默认同配置中的 build_cmd）；耗时与重试见脚本头部注释。
   - 从 .env 读取 PLATFORM_HOST / PLATFORM_PORT，将 config/mysql/g2rain-basis.sql 中的
@@ -282,27 +283,10 @@ if [[ -f "$MARKER" && "$FORCE" != true ]]; then
   exit 0
 fi
 
-if ! command -v docker >/dev/null 2>&1; then
-  log_err "未检测到 Docker，请先安装并启动 Docker。"
-  exit 1
-fi
-
-if docker compose version >/dev/null 2>&1; then
-  :
-elif command -v docker-compose >/dev/null 2>&1; then
-  :
-else
-  log_err "未检测到 Docker Compose（需要「docker compose」插件或「docker-compose」命令其一）。"
-  exit 1
-fi
-
-if [[ -f "${ROOT}/scripts/write-compose-cli-preference.sh" ]]; then
-  if bash "${ROOT}/scripts/write-compose-cli-preference.sh" --write; then
-    log_ok "已写入 Compose CLI 偏好: config/compose-cli.env（可用该脚本 --dry-run 预览）"
-  else
-    log_warn "未能写入 config/compose-cli.env，可稍后手动执行: ./scripts/write-compose-cli-preference.sh"
-  fi
-fi
+COMPOSE_DEPLOY_ROOT="$ROOT"
+# shellcheck disable=SC1091
+source "${ROOT}/compose-merge.inc"
+g2rain_check_compose
 
 if ! command -v git >/dev/null 2>&1; then
   log_err "未检测到 git，请先安装。"
@@ -324,11 +308,7 @@ if ! java -version >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! command -v docker-compose >/dev/null 2>&1; then
-  log_warn "未找到 docker-compose 可执行文件；若已生成 config/compose-cli.env 且为 V2，则 start/stop/update 将使用 docker compose；亦可手动 ./scripts/write-compose-cli-preference.sh"
-fi
-
-log_ok "依赖检查通过（docker / compose / git / mvn / jdk）"
+log_ok "依赖检查通过（Docker / Compose V2 / git / mvn / jdk）"
 
 if [[ ! -f "$CONFIG" ]]; then
   log_err "未找到 $CONFIG"

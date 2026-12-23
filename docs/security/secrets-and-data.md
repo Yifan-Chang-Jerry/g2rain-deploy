@@ -13,6 +13,7 @@
 ## 数据与网络
 
 - MySQL、Redis、Nacos 和 Kafka 不应直接暴露到不可信网络。
+- 默认开启网关审计。事件可能含用户标识、请求路径和请求或响应摘要。部署前审查脱敏、Kafka 主题与 `audit_event` 表的访问控制和留存期限。禁止写入凭据或敏感请求正文。只关闭 Basis 消费不会阻止网关发送。
 - Docling Serve 与 Milvus 由 `business.d/g2rain-knowledge.yml` 编排，仅在 `g2rain-network` 内提供服务；不得为二者添加面向公网的端口映射。
 - Milvus 必须保持鉴权开启。首次部署由运维使用初始 root 账号完成一次性引导：修改默认 root 密码、创建供 Knowledge Service 使用的最小权限账号，并以 `MILVUS_TOKEN` 通过受控 Secret 注入 `username:password` 连接凭据；Compose 配置本身不创建业务账号，不得将初始密码或真实凭据提交到仓库。
 - Milvus 的持久化目录为 `data/milvus/`，其中包含向量数据、嵌入式 etcd 和本地 WAL，必须整体纳入备份与恢复演练。知识原文件和解析产物默认持久化在 `data/g2rain-knowledge/`（由 `business.d/g2rain-knowledge.yml` 挂载），须独立备份。
