@@ -4,7 +4,17 @@ test('navigation, primary actions and graphs fit on laptop, tablet and phone scr
   page,
 }) => {
   test.setTimeout(45000)
-  const pages = ['workflow', 'ontology', 'ontology-graph', 'ontology-schema', 'redaction', 'training']
+  const pages = [
+    'access',
+    'clearance',
+    'audit',
+    'workflow',
+    'ontology',
+    'ontology-graph',
+    'ontology-schema',
+    'redaction',
+    'training',
+  ]
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))
   await page.goto('/')

@@ -26,6 +26,17 @@ adapt('index.html', [
 ])
 adapt('shell/layout/Header.vue', [
   [
+    'const router = useRouter();',
+    `import { useTabStore } from '@platform/stores';
+import { studioSlug } from '@platform/studio';
+const tabStore = useTabStore();
+const router = useRouter();`,
+  ],
+  [
+    '<span class="username">{{ displayName }}</span>',
+    '<span class="username">{{ studioSlug(tabStore.activeTabKey) ? "登录账号" : displayName }}</span>',
+  ],
+  [
     "import logoHeader from '@/assets/brand/logo-header.png';",
     "import logoHeader from '@/assets/brand/brand';",
   ],
@@ -126,8 +137,9 @@ adapt('shell/components/MenuItem.vue', [
   ],
   [
     "import { Menu as MenuIcon } from '@element-plus/icons-vue';",
-    `import { Menu as MenuIcon, Share, Connection, Lock, Cpu, Grid, MagicStick } from '@element-plus/icons-vue';
+    `import { Menu as MenuIcon, Share, Connection, Lock, Cpu, Grid, MagicStick, User, Key, Tickets } from '@element-plus/icons-vue';
 const studioIcons: Record<string, typeof MenuIcon> = {
+  'studio-access': User, 'studio-clearance': Key, 'studio-audit': Tickets,
   'studio-workflow': Share, 'studio-ontology': MagicStick, 'studio-redaction': Lock,
   'studio-training': Cpu, 'studio-ontology-graph': Connection, 'studio-ontology-schema': Grid,
 };`,
@@ -137,38 +149,44 @@ adapt('shell/layout/TabBar.vue', [
   [
     `<template v-if="tab.type === 'main'">`,
     `<StudioFrame
-        v-if="tab.type === 'main' && studioSlug(tab.key) && !isOntologyTab(tab.key)"
+        v-if="tab.type === 'main' && studioSlug(tab.key) && !sharedWorkspace(tab.key)"
         :page="studioSlug(tab.key)"
         :title="tab.title"
         :active="tab.key === activeTabKeyModel"
       />
-      <template v-else-if="tab.type === 'main' && !isOntologyTab(tab.key)">`,
+      <template v-else-if="tab.type === 'main' && !sharedWorkspace(tab.key)">`,
   ],
-  // Keep a single sandbox for the three ontology views. A hash change switches
-  // the editor without copying models to the shell, storage or other tabs.
+  // A hash change switches views in the same sandbox. Keep ontology edits and
+  // permission requests local to their respective workspaces, never in storage.
   [
     '</el-tabs>',
     `  <StudioFrame
-      v-if="ontologyTab"
-      v-show="ontologyTab.key === activeTabKeyModel"
-      :page="studioSlug(ontologyTab.key)"
-      :title="ontologyTab.title"
+      v-for="[group, current] in sharedTabs"
+      :key="group"
+      v-show="current.key === activeTabKeyModel"
+      :active="current.key === activeTabKeyModel"
+      :page="studioSlug(current.key)"
+      :title="current.title"
       style="position: absolute; inset: 0"
     />
   </el-tabs>`,
   ],
   [
     'import MicroAppPage from',
-    `import { studioSlug, isOntologyTab } from '@platform/studio';
+    `import { studioSlug, sharedWorkspace } from '@platform/studio';
 import StudioFrame from '@/shell/pages/StudioFrame.vue';
 import MicroAppPage from`,
   ],
   [
     'const tabs = computed(() => tabStore.tabList);',
     `const tabs = computed(() => tabStore.tabList);
-const ontologyTab = computed(() => {
-  const panes = tabs.value.filter(tab => isOntologyTab(tab.key));
-  return panes.find(tab => tab.key === tabStore.activeTabKey) ?? panes[0];
+const sharedTabs = computed(() => {
+  const panes = new Map<string, (typeof tabs.value)[number]>();
+  for (const tab of tabs.value) {
+    const group = sharedWorkspace(tab.key);
+    if (group && (!panes.has(group) || tab.key === tabStore.activeTabKey)) panes.set(group, tab);
+  }
+  return [...panes];
 });`,
   ],
 ])

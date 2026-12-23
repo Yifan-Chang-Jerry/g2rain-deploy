@@ -975,3 +975,33 @@ dialog::backdrop {
 .stack > * {
   flex-shrink: 0;
 }
+
+/* Keep all five groups within reach on short screens. */
+@media (max-height: 875px) {
+  .sidebar .workspace-label {
+    margin: 0 0 9px;
+    padding: 7px 9px;
+  }
+  .sidebar nav a,
+  .sidebar .nav-group {
+    height: 33px;
+  }
+  .sidebar .nav-section + .nav-section {
+    margin-top: 2px;
+  }
+  .sidebar .profile {
+    padding-block: 10px;
+  }
+  .sidebar .guide-link {
+    height: 34px;
+    margin-bottom: 5px;
+  }
+}
+@media (max-height: 760px) {
+  .sidebar .workspace-label {
+    display: none;
+  }
+  .sidebar .brand {
+    height: 63px;
+  }
+}

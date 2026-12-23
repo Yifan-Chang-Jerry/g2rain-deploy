@@ -23,8 +23,15 @@ test('offline navigation uses expandable business groups, including compact and 
   const nav = page.getByRole('navigation', { name: '主菜单' })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const link = (name: string) => nav.getByRole('link', { name, exact: true })
-  await expect(nav.getByRole('button')).toHaveText(['模型管理', '本体建模', '知识库管理', '智能体管理'])
+  await expect(nav.getByRole('button')).toHaveText([
+    '组织权限',
+    '模型管理',
+    '本体建模',
+    '知识库管理',
+    '智能体管理',
+  ])
   for (const [name, children] of [
+    ['组织权限', ['三员权限', '密级权限', '安全审计']],
     ['模型管理', ['模型微调']],
     ['本体建模', ['本体图谱', '实体与关系', '智能构建']],
     ['知识库管理', ['知识脱敏']],
