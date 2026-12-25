@@ -1,0 +1,216 @@
+"""Release checks without root privileges, systemd access, credentials or Docker mutations."""
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import sync
+
+FIXTURE = {"index.html": b"shell", "studio.html": b"studio", "assets/a.js": b"script"}
+RUN = {"id": 123, "number": 3, "attempt": 1, "commit": "e" * 40}
+
+
+def zip_bytes(contents):
+    result = io.BytesIO()
+    with zipfile.ZipFile(result, "w") as archive:
+        for name, data in contents.items():
+            archive.writestr(name, data)
+    return result.getvalue()
+
+
+def digest(blob):
+    return hashlib.sha256(blob).hexdigest()
+
+
+class ReleaseTest(unittest.TestCase):
+    def setUp(self):
+        where = tempfile.TemporaryDirectory()
+        self.addCleanup(where.cleanup)
+        self.root = Path(where.name)
+        build = self.root / "demo/.build"
+        build.mkdir(parents=True)
+        paths = patch.multiple(sync, ROOT=self.root, BUILD=build, CURRENT=build / "console",
+                               STATE=build / "ctyun-state.json")
+        paths.start()
+        self.addCleanup(paths.stop)
+        env = patch.dict(os.environ, FULL_HOST="test.example", FULL_PORT="10443", FULL_BIND="0.0.0.0")
+        env.start()
+        self.addCleanup(env.stop)
+        self.run_data = dict(id=123, run_number=3, run_attempt=1, head_sha=RUN["commit"],
+                             event="workflow_dispatch", head_branch="main", status="completed",
+                             conclusion="success", repository={"full_name": sync.REPO},
+                             head_repository={"full_name": sync.REPO},
+                             path=".github/workflows/ctyun.yml")
+        self.zip = zip_bytes(FIXTURE)
+        self.job = {"name": "publish-" + digest(self.zip), "head_sha": RUN["commit"],
+                    "conclusion": "success"}
+
+    def request(self, url):
+        if "/workflows/ctyun.yml/runs?" in url:
+            return json.dumps({"workflow_runs": [self.run_data]}).encode()
+        if "/runs/123/attempts/1/jobs?" in url:
+            return json.dumps({"jobs": [self.job]}).encode()
+        self.assertEqual(url, f"https://github.com/{sync.REPO}/releases/download/ctyun-123-1/console.zip")
+        return self.zip
+
+    def test_only_approved_dispatch(self):
+        with patch.object(sync, "download", side_effect=self.request):
+            self.assertEqual(sync.latest(), RUN)
+            for field, value in [("event", "pull_request"), ("head_branch", "dev"),
+                                 ("path", ".github/workflows/second.yml"), ("id", "../"),
+                                 ("head_repository", {"full_name": "other/repo"}),
+                                 ("conclusion", "failure"), ("head_sha", "not-a-commit")]:
+                with self.subTest(field=field), patch.dict(self.run_data, {field: value}):
+                    with self.assertRaises(ValueError):
+                        sync.latest()
+        with patch.object(sync, "download", return_value=b'{"workflow_runs":[]}'):
+            self.assertIsNone(sync.latest())
+
+    def test_no_changed_assets_or_wrong_job(self):
+        with patch.object(sync, "download", side_effect=self.request):
+            for key, value in [("head_sha", "f" * 40), ("name", "publish"),
+                               ("conclusion", "skipped")]:
+                with patch.dict(self.job, {key: value}), self.assertRaises(ValueError):
+                    sync.stage(RUN)
+            self.zip += b'changed'
+            with self.assertRaises(ValueError):
+                sync.stage(RUN)
+            self.assertFalse(sync.CURRENT.exists())
+            self.assertFalse(list(sync.BUILD.iterdir()))
+
+    def test_only_regular_static_files(self):
+        link = zipfile.ZipInfo("assets/b.js")
+        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+        for bad in ["../startup", "assets/../x.js", ".env", "/etc/profile", "assets/key.pem",
+                    "full.sh", "assets/env.js.map", "assets/" + "a" * 200 + ".css", link]:
+            with tempfile.TemporaryDirectory(dir=sync.BUILD) as tmp:
+                data = zip_bytes({**FIXTURE, bad: b"bad"})
+                with self.assertRaises(ValueError):
+                    sync.unpack(data, digest(data), Path(tmp))
+        with self.assertRaises(ValueError):
+            sync.check_files([*FIXTURE, "index.html"])
+        with self.assertRaises(ValueError):
+            sync.check_files(["index.html", "assets/app.js"])
+
+    def test_pack_excludes_host_files(self):
+        for filename, content in FIXTURE.items():
+            path = sync.CURRENT / filename
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(content)
+        (sync.ROOT / ".env").write_bytes(b"sample only")
+        sync.pack()
+        with zipfile.ZipFile(sync.ROOT / "console.zip") as archive:
+            self.assertEqual(set(archive.namelist()), set(FIXTURE))
+        (sync.CURRENT / "assets/b.js").symlink_to(sync.ROOT / ".env")
+        with self.assertRaises(ValueError):
+            sync.pack()
+
+    def test_initial_then_frontend_only_then_noop(self):
+        state = {}
+        with patch.object(sync, "download", side_effect=self.request), \
+             patch.object(sync.subprocess, "run") as execute:
+            execute.return_value = subprocess.CompletedProcess([], 0, b"studio")
+            sync.sync(state)
+            self.assertEqual(execute.call_args_list[0].args[0][-1], "up-demo")
+            self.assertIn("::127.0.0.1:10443", execute.call_args_list[1].args[0])
+            self.assertEqual((sync.CURRENT / "studio.html").read_bytes(), b"studio")
+            self.assertEqual(json.loads(sync.STATE.read_text()), state)
+            self.assertEqual(state["active"]["sha256"], digest(self.zip))
+            execute.reset_mock()
+            with self.assertRaises(ValueError):
+                sync.sync(state)
+            self.assertFalse(execute.called)
+            (sync.ROOT / ".g2rain-full").mkdir()
+            (sync.ROOT / ".g2rain-full/.env").touch()
+            sync.sync(state)
+            self.assertFalse(execute.called)
+            with patch.dict(self.run_data, {"run_number": 4}):
+                sync.sync(state)
+            self.assertEqual(execute.call_args_list[0].args[0][-1], "demo-apply")
+            self.assertEqual(state["previous"]["number"], 3)
+            self.assertEqual(state["active"]["number"], 4)
+            execute.reset_mock()
+            sync.sync(state)
+            self.assertFalse(execute.called)
+
+    def test_update_failure_restores_only_ui_and_stops_restarts(self):
+        state = {}
+        (sync.ROOT / ".g2rain-full").mkdir()
+        (sync.ROOT / ".g2rain-full/.env").touch()
+        with patch.object(sync, "download", side_effect=self.request), \
+             patch.object(sync.subprocess, "run") as execute, \
+             patch.object(sync, "probe", side_effect=[None, RuntimeError("health"), None, None]):
+            sync.sync(state)
+            previous = sync.CURRENT.resolve()
+            self.run_data["run_number"] = 4
+            with self.assertRaisesRegex(RuntimeError, "health"):
+                sync.sync(state)
+            self.assertEqual(sync.CURRENT.resolve(), previous)
+            self.assertEqual([c.args[0][-1] for c in execute.call_args_list],
+                             ["up-demo", "demo-apply", "demo-apply"])
+            self.assertIn("failed", state)
+            sync.sync(state)
+            self.assertEqual(execute.call_count, 3)
+            sync.sync(state, retry=True)
+            self.assertNotIn("failed", state)
+            self.assertNotEqual(sync.CURRENT.resolve(), previous)
+
+    def test_interruption_and_first_failure(self):
+        state = {}
+        with patch.object(sync, "download", side_effect=self.request), \
+             patch.object(sync, "apply_version", side_effect=RuntimeError("failure")) as install:
+            with self.assertRaises(RuntimeError):
+                sync.sync(state)
+            self.assertIn("failed", state)
+            self.assertNotIn("active", state)
+            sync.sync(state)
+            self.assertEqual(install.call_count, 1)
+            state["pending"] = state.pop("failed")
+            with self.assertRaises(RuntimeError):
+                sync.sync(state)
+            sync.recover(state)
+            self.assertEqual(install.call_count, 1)
+
+    def test_full_sh_uses_demo_mounts_without_changing_any_docker_service(self):
+        # Fake only the engine invocations and the password validator. A real
+        # compose config check runs separately in scripts/check-compose.sh.
+        source = Path(__file__).resolve().parents[2] / "full.sh"
+        shutil.copyfile(source, self.root / "full.sh")
+        (self.root / ".g2rain-full").mkdir()
+        script = """
+        docker() {
+            echo "$*" >> calls
+            if [[ "$*" == *' ps --status running '* ]]; then echo existing; fi
+        }
+        python3() { [[ "$*" == 'full/prepare.py --validate' ]]; }
+        export -f docker python3
+        bash ./full.sh "$1"
+        """
+        def run(cmd):
+            return subprocess.run(["bash", "-c", script, "_", cmd], cwd=self.root,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertNotEqual(run("up-demo").returncode, 0)
+        self.assertNotIn(" up ", (self.root / "calls").read_text())
+        sync.CURRENT.mkdir()
+        sync.unpack(self.zip, digest(self.zip), sync.CURRENT)
+        for cmd in ("up-demo", "demo-apply"):
+            (self.root / "calls").write_text("")
+            result = run(cmd)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            calls = (self.root / "calls").read_text().splitlines()
+            updates = [c for c in calls if " up " in c]
+            self.assertEqual(len(updates), 1)
+            self.assertIn("-f demo/compose.yaml", updates[0])
+            self.assertIn("--wait", updates[0])
+            self.assertEqual("--no-deps" in updates[0], cmd == "demo-apply")
+            if cmd == "demo-apply":
+                self.assertTrue(updates[0].endswith(" g2rain-main-shell"))
+                self.assertFalse(any(" run " in c or " exec " in c for c in calls))

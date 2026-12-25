@@ -1,0 +1,18 @@
+[Unit]
+Description=Apply a verified G2rain console release from GitHub
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/g2rain-ctyun
+EnvironmentFile=/opt/g2rain-ctyun/ctyun.env
+ExecStart=/usr/bin/python3 -IBu /opt/g2rain-ctyun/deploy/ctyun/sync.py sync
+TimeoutStartSec=80min
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/g2rain-ctyun
+ProtectHome=read-only

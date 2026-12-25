@@ -72,3 +72,7 @@ config/*
 # 完整部署生成的数据库配置、登录凭证与私钥
 /.g2rain-full*/
 /full/__pycache__/
+
+# CI 的控制台发布包和发布脚本缓存
+/console.zip
+/deploy/ctyun/__pycache__/
