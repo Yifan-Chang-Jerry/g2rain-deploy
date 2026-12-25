@@ -75,4 +75,5 @@ config/*
 
 # CI 的控制台发布包和发布脚本缓存
 /console.zip
+/g2rain-ctyun.tar.gz
 /deploy/ctyun/__pycache__/

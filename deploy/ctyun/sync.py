@@ -105,15 +105,19 @@ def stage(run):
                if job["conclusion"] == "success" and job["head_sha"] == run["commit"]
                and re.fullmatch("publish-[a-f0-9]{64}", job["name"])]
     require(len(digests) == 1, "未找到唯一的成功发布任务及其校验值")
+    data = download(f"https://github.com/{REPO}/releases/download/{release_name(run)}/console.zip")
+    return stage_blob(run, data, digests[0])
+
+
+def stage_blob(run, data, digest):
     tag = release_name(run)
-    data = download(f"https://github.com/{REPO}/releases/download/{tag}/console.zip")
     with tempfile.TemporaryDirectory(dir=BUILD, prefix=".incoming-") as temp:
         dest = Path(temp)
-        unpack(data, digests[0], dest)
+        unpack(data, digest, dest)
         # Always stage into a fresh directory. An earlier attempt may still be mounted.
         final = BUILD / (tag + "-" + dest.name.removeprefix(".incoming-"))
         dest.rename(final)
-    return {**run, "folder": final.name, "sha256": digests[0]}
+    return {**run, "folder": final.name, "sha256": digest}
 
 
 def save(state):
@@ -164,7 +168,7 @@ def order(run):
 
 def check_storage():
     root = subprocess.check_output(["docker", "info", "--format", "{{.DockerRootDir}}"],
-                                   text=True).strip()
+                                   text=True, timeout=20).strip()
     for path in (ROOT, Path(root)):
         fs = os.statvfs(path)
         require(fs.f_bavail * fs.f_frsize >= 1024**3, "可用磁盘不足 1 GiB，保留现有服务，暂停更新")
@@ -175,20 +179,36 @@ def sync(state, retry=False):
     # an empty host. Stop repeating a failed rollout on every timer tick.
     if "pending" in state:
         raise RuntimeError("上次发布中断，请核对服务和备份后使用 recover")
-    run = latest()
+    previous = state.get("active")
+    # The locally uploaded first release is version zero. Never use the local
+    # archive to roll back a subsequent, verified GitHub release.
+    bundled = not previous and (ROOT / "initial.zip").is_file()
+    if bundled:
+        commit = (ROOT / "installed-commit").read_text().strip()
+        require(re.fullmatch("[a-f0-9]{40}", commit), "安装包缺少有效提交号")
+        run = {"id": 0, "number": 0, "attempt": 1, "commit": commit}
+    else:
+        print("正在检查 GitHub 手动发布", flush=True)
+        run = latest()
     if not run:
         print("等待 GitHub 首次手动发布")
         return
-    previous = state.get("active")
     if previous:
         require((ROOT / ".g2rain-full/.env").is_file(), "缺少原运行环境，拒绝重新初始化")
         if order(run) <= order(previous):
             return
     if "failed" in state and order(run) <= order(state["failed"]):
         if not retry or order(run) != order(state["failed"]):
+            if bundled:
+                print("首次启动失败，已暂停。请先排查镜像、网络和数据卷，再使用 retry。")
             return
     check_storage()
-    version = stage(run)
+    if bundled:
+        print("从本机安装包首次部署，校验控制台文件", flush=True)
+        digest = (ROOT / "initial.sha256").read_text().strip()
+        version = stage_blob(run, (ROOT / "initial.zip").read_bytes(), digest)
+    else:
+        version = stage(run)
     print("安装", release_name(run), run["commit"], flush=True)
     state["pending"] = version
     save(state)

@@ -8,7 +8,7 @@ unset G2RAIN_BUSINESS_NAMES SPRING_KAFKA_BOOTSTRAP_SERVERS SPRING_KAFKA_ENABLED 
 g2rain_check_compose
 command -v jq >/dev/null || { echo '验证 Compose JSON 需要 jq' >&2; exit 1; }
 
-for f in *.sh *.inc config/*.sh scripts/*.sh demo/shell/*.sh services.conf service_config.d/*.conf; do
+for f in *.sh *.inc config/*.sh scripts/*.sh demo/shell/*.sh deploy/ctyun/*.sh services.conf service_config.d/*.conf; do
   [[ -f "$f" ]] || continue
   bash -n "$f"
 done
@@ -64,6 +64,9 @@ echo "检查通过，主配置 $base_count 个服务，合并后 $merged_count �
 
 # 发布镜像路径复用相同的 Compose 基础和 Kafka 开关，但不复用源码部署的私钥和数据。
 ./full.sh check
+images=$(./full.sh images)
+[[ $(wc -l <<< "$images") -eq 29 && "$images" == *"ghcr.io/docling-project/docling-serve-cpu:"* ]] ||
+  { echo "完整部署的离线镜像清单不符合预期" >&2; exit 1; }
 release_model() {
   NACOS_USER_PASSWORD=check MILVUS_BOOTSTRAP_TOKEN=root:check MILVUS_TOKEN=knowledge:check CHAT_ENTRY=check FULL_BIND=127.0.0.1 \
     G2RAIN_BUSINESS_NAMES="g2rain-admin-shell g2rain-agent g2rain-chat-shell g2rain-cms g2rain-knowledge g2rain-model" \

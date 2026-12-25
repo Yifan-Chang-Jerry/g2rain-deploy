@@ -89,6 +89,50 @@ class ReleaseTest(unittest.TestCase):
             self.assertFalse(sync.CURRENT.exists())
             self.assertFalse(list(sync.BUILD.iterdir()))
 
+    def prepare_initial(self):
+        (sync.ROOT / "initial.zip").write_bytes(self.zip)
+        (sync.ROOT / "initial.sha256").write_text(digest(self.zip))
+        (sync.ROOT / "installed-commit").write_text("a" * 40)
+
+    def test_local_first_start_then_normal_release(self):
+        state = {}
+        self.prepare_initial()
+        with patch.object(sync, "download", side_effect=self.request) as download, \
+             patch.object(sync.subprocess, "run") as execute:
+            execute.return_value = subprocess.CompletedProcess([], 0, b"studio")
+            sync.sync(state)
+            download.assert_not_called()
+            self.assertEqual(execute.call_args_list[0].args[0][-1], "up-demo")
+            self.assertEqual(state["active"]["number"], 0)
+            self.assertEqual((sync.CURRENT / "studio.html").read_bytes(), b"studio")
+            (self.root / ".g2rain-full").mkdir()
+            (self.root / ".g2rain-full/.env").touch()
+            sync.sync(state)
+            self.assertEqual(execute.call_args_list[2].args[0][-1], "demo-apply")
+            self.assertEqual(state["active"]["number"], RUN["number"])
+            self.assertEqual(state["previous"]["number"], 0)
+
+    def test_invalid_or_failed_local_start(self):
+        state = {}
+        self.prepare_initial()
+        with patch.object(sync, "download") as download, patch.object(sync, "apply_version") as use:
+            (sync.ROOT / "initial.zip").write_bytes(b"bad")
+            with self.assertRaisesRegex(ValueError, "校验失败"):
+                sync.sync(state)
+            self.assertFalse(sync.CURRENT.exists())
+            self.assertFalse(state)
+            use.assert_not_called()
+            self.prepare_initial()
+            use.side_effect = [RuntimeError("pull"), None]
+            with self.assertRaises(RuntimeError):
+                sync.sync(state)
+            sync.sync(state)
+            self.assertEqual(use.call_count, 1)
+            sync.sync(state, retry=True)
+            self.assertEqual(use.call_count, 2)
+            self.assertEqual(state["active"]["number"], 0)
+            download.assert_not_called()
+
     def test_only_regular_static_files(self):
         link = zipfile.ZipInfo("assets/b.js")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16

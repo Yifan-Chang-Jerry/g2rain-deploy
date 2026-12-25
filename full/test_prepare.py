@@ -59,6 +59,21 @@ class FullDeploymentTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             validate(self.state)
 
+    def test_ip_certificate_and_login_callbacks(self):
+        host = "203.0.113.42"
+        prepare(self.state, host, 10443)
+        cert = self.state / "tls/server.crt"
+        result = subprocess.check_output(["openssl", "x509", "-in", cert, "-noout",
+                                          "-ext", "subjectAltName"], text=True)
+        self.assertIn("IP Address:" + host, result)
+        url = "https://" + host + ":10443"
+        self.assertIn("PLATFORM_BASE_URL=" + url, (self.state / ".env").read_text().splitlines())
+        basis = (self.state / "mysql/g2rain-basis.sql").read_text()
+        self.assertEqual(basis.count("'//" + host + ":10443'"), len(APPS))
+        nacos = (self.state / "mysql/init-nacos.sql").read_text()
+        configs = dict(re.findall(r"VALUES \('([^']+)', '[^']+', X'([0-9a-f]+)'", nacos))
+        self.assertIn("base-url: " + url, bytes.fromhex(configs["g2rain-iam.yml"]).decode())
+
     def test_invalid_address(self):
         for host, port in [("a/b", 443), ("host'", 443), ("localhost", 0), ("localhost", 65536)]:
             with self.subTest(host=host, port=port), self.assertRaises(SystemExit):
