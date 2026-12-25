@@ -21,6 +21,8 @@ project:
     offlineDemo: ./demo.sh
     studio: ./full.sh demo
     ctyunInstall: bash deploy/ctyun/install.sh --install
+    ctyunPack: bash deploy/ctyun/install.sh --pack
+    ctyunIpInstall: bash deploy/ctyun/install.sh --bundle
     ctyunPublish: .github/workflows/ctyun.yml
     release: ./full.sh up
     console: ./full.sh console

@@ -7,13 +7,13 @@ cmd=${1:-up}
 if (( $# )); then shift; fi
 
 usage() {
-  echo "用法 ./full.sh [up|console|prepare|check|ps|stop|demo|demo-off|logs [服务名...]]"
+  echo "用法 ./full.sh [up|console|prepare|check|images|ps|stop|demo|demo-off|logs [服务名...]]"
   echo "up-demo 初始化完整平台并启用预构建前端，demo-apply 仅替换已运行的前端"
 }
 
 case "$cmd" in
   -h|--help) usage; exit 0 ;;
-  up|console|prepare|check|ps|stop|demo|demo-off|up-demo|demo-apply) [[ $# == 0 ]] || { echo "多余的参数 $*" >&2; exit 2; } ;;
+  up|console|prepare|check|images|ps|stop|demo|demo-off|up-demo|demo-apply) [[ $# == 0 ]] || { echo "多余的参数 $*" >&2; exit 2; } ;;
   logs) ;;
   *) usage >&2; exit 2 ;;
 esac
@@ -31,10 +31,16 @@ unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD MYSQL_USER MYSQL_DATABASE REDIS_PASSWOR
   NACOS_AUTH_TOKEN NACOS_AUTH_IDENTITY_KEY NACOS_AUTH_IDENTITY_VALUE NACOS_MYSQL_PASSWORD \
   NACOS_MYSQL_USER NACOS_USER_PASSWORD NACOS_DATABASE NACOS_SERVER_ADDR NACOS_NAMESPACE \
   CHAT_ENTRY MILVUS_TOKEN MILVUS_BOOTSTRAP_TOKEN PLATFORM_BASE_URL NGINX_HTTPS_PORT IAM_BASE_URL SPRING_PROFILES_ACTIVE
-static_check() {
+static_config() {
   NACOS_USER_PASSWORD=check CHAT_ENTRY=check MILVUS_BOOTSTRAP_TOKEN=root:check MILVUS_TOKEN=knowledge:check \
-    docker compose --env-file env.example "${args[@]}" "$@" config --quiet
+    docker compose --env-file env.example "${args[@]}" "$@"
 }
+static_check() { static_config "$@" config --quiet; }
+if [[ "$cmd" == images ]]; then
+  # Match the generated environment, not the source deployment's sample image overrides.
+  DOCLING_IMAGE='' MILVUS_IMAGE='' static_config -f demo/compose.yaml config --images | LC_ALL=C sort -u
+  exit 0
+fi
 static_check
 if [[ "$cmd" == check ]]; then
   static_check -f full/console.yaml
