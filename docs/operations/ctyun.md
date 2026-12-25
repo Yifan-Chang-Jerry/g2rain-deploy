@@ -29,7 +29,7 @@
   echo '正在校验本机安装包'
   printf '%s  g2rain-ctyun.tar.gz\n' "$digest" | sha256sum -c -
   src=$(mktemp -d)
-  tar -xzf g2rain-ctyun.tar.gz -C "$src"
+  tar --no-same-owner -xzf g2rain-ctyun.tar.gz -C "$src"
   bash "$src/deploy/ctyun/install.sh" --bundle
 )
 ```

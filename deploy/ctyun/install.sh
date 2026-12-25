@@ -29,12 +29,12 @@ if [[ "$mode" == --pack ]]; then
   echo "打包本机编译的控制台及已跟踪的运行文件，不含 Docker 镜像"
   python3 -B deploy/ctyun/sync.py pack
   staging=$(mktemp -d)
-  git archive HEAD "${runtime[@]}" | tar -x -C "$staging"
+  git archive HEAD "${runtime[@]}" | tar --no-same-owner -x -C "$staging"
   git rev-parse HEAD > "$staging/installed-commit"
   cp console.zip "$staging/initial.zip"
   sha256sum console.zip | cut -d' ' -f1 > "$staging/initial.sha256"
   ./full.sh images > "$staging/images.txt"
-  tar -czf g2rain-ctyun.tar.gz -C "$staging" .
+  tar --numeric-owner --owner=0 --group=0 --mode=go-w -czf g2rain-ctyun.tar.gz -C "$staging" .
   sha256sum g2rain-ctyun.tar.gz
   exit 0
 fi
@@ -190,9 +190,9 @@ echo "[4/5] 安装运行文件。登录地址 https://$FULL_HOST:$FULL_PORT/main
 umask 077
 staging=$(mktemp -d /opt/.g2rain-ctyun.XXXXXXXX)
 if [[ "$mode" == --bundle ]]; then
-  tar -cf - "${runtime[@]}" installed-commit initial.zip initial.sha256 images.txt | tar -x -C "$staging"
+  tar -cf - "${runtime[@]}" installed-commit initial.zip initial.sha256 images.txt | tar --no-same-owner -x -C "$staging"
 else
-  git archive HEAD "${runtime[@]}" | tar -x -C "$staging"
+  git archive HEAD "${runtime[@]}" | tar --no-same-owner -x -C "$staging"
   git rev-parse HEAD > "$staging/installed-commit"
 fi
 printf 'FULL_HOST=%s\nFULL_PORT=%s\nFULL_BIND=%s\n' "$FULL_HOST" "$FULL_PORT" "$FULL_BIND" > "$staging/ctyun.env"
