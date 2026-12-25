@@ -86,6 +86,9 @@ release_model | jq -e --arg root "$COMPOSE_DEPLOY_ROOT/" '
   ($s["g2rain-gateway"].depends_on["g2rain-basis"].condition == "service_healthy") and
   ($s["g2rain-agent-app"].environment.CONTEXT_PATH == "/agent") and
   ($s["g2rain-knowledge-app"].environment.CONTEXT_PATH == "/knowledge") and
+  ($s["g2rain-iam"].environment.SPRING_CONFIG_IMPORT == "nacos:g2rain-iam.yml?group=g2rain-iam,nacos:g2rain-token-keypair.yml?group=g2rain") and
+  ($s["g2rain-iam"].environment.SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR == $s["g2rain-iam"].environment.NACOS_SERVER_ADDR) and
+  ($s["g2rain-iam"].environment.JAVA_TOOL_OPTIONS | contains("-DNACOS.READ.TIMEOUT=30000")) and
   ($s["g2rain-knowledge"].depends_on.milvus.condition == "service_healthy") and
   ($s["g2rain-knowledge"].depends_on["docling-serve"].condition == "service_healthy") and
   ($s["g2rain-knowledge"].environment.MILVUS_BOOTSTRAP_TOKEN == null) and

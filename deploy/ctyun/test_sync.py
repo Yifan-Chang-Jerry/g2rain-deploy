@@ -47,6 +47,9 @@ class ReleaseTest(unittest.TestCase):
         storage = patch.object(sync, "check_storage")
         self.disk = storage.start()
         self.addCleanup(storage.stop)
+        auth = patch.object(sync, "probe_authorization")
+        self.auth = auth.start()
+        self.addCleanup(auth.stop)
         self.run_data = dict(id=123, run_number=3, run_attempt=1, head_sha=RUN["commit"],
                              event="workflow_dispatch", head_branch="main", status="completed",
                              conclusion="success", repository={"full_name": sync.REPO},
@@ -111,6 +114,17 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(execute.call_args_list[2].args[0][-1], "demo-apply")
             self.assertEqual(state["active"]["number"], RUN["number"])
             self.assertEqual(state["previous"]["number"], 0)
+            self.auth.assert_called_once_with()
+
+    def test_failed_initial_authorization_does_not_mark_release_active(self):
+        self.prepare_initial()
+        state = {}
+        self.auth.side_effect = RuntimeError("IAM")
+        with patch.object(sync.subprocess, "run", return_value=Mock(returncode=0, stdout=b"studio")):
+            with self.assertRaisesRegex(RuntimeError, "IAM"):
+                sync.sync(state)
+        self.assertIn("failed", state)
+        self.assertNotIn("active", state)
 
     def test_invalid_or_failed_local_start(self):
         state = {}
@@ -280,3 +294,27 @@ class ReleaseTest(unittest.TestCase):
             if cmd == "demo-apply":
                 self.assertTrue(updates[0].endswith(" g2rain-main-shell"))
                 self.assertFalse(any(" run " in c or " exec " in c for c in calls))
+
+
+class AuthorizationTest(unittest.TestCase):
+    @patch.dict(os.environ, FULL_HOST="203.0.113.42", FULL_PORT="10443", FULL_BIND="10.0.0.7")
+    @patch.object(sync.time, "sleep")
+    @patch.object(sync.subprocess, "run")
+    def test_requires_local_transaction_redirect(self, request, sleep):
+        base = b"https://203.0.113.42:10443"
+        for response in (b"500 ", b"200 ", b"302 https://other.example/auth/authorize?tid=test",
+                         b"302 " + base + b"/auth/error?tid=test", b"302 " + base + b"/auth/authorize?tid="):
+            request.return_value = Mock(returncode=0, stdout=response)
+            with self.subTest(response=response), self.assertRaisesRegex(RuntimeError, "IAM"):
+                sync.probe_authorization()
+        request.reset_mock()
+        request.side_effect = [Mock(returncode=22, stdout=b"500 "),
+                               Mock(returncode=0, stdout=b"302 " + base + b"/auth/authorize?tid=test")]
+        sync.probe_authorization()
+        args = request.call_args.args[0]
+        self.assertIn("::10.0.0.7:10443", args)
+        self.assertIn("--cacert", args)
+        self.assertNotIn("-L", args)
+        self.assertIn("applicationCode=g2rain-main-shell", args[-1])
+        self.assertIn("redirectUri=https%3A%2F%2F203.0.113.42%3A10443%2Fmain%2Fsso_callback", args[-1])
+        self.assertNotEqual(args[-1], request.call_args_list[0].args[0][-1])

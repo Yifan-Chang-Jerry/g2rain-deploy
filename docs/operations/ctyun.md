@@ -115,6 +115,12 @@ cat images.txt
 - 首次执行 `./full.sh up-demo`，在服务器初始化独立密钥、证书和数据卷。之后执行 `./full.sh demo-apply`，仅替换前端，短时间内页面可能不可用。重复运行、过期版本和已知失败的版本不会反复重启服务。定时器只取最近成功版本，短时间内的多个发布可能跳过中间版本。
 - **GitHub 绿色表示发布包已生成。实际部署状态以服务器日志中的“部署和 HTTPS 校验成功”为准。** 服务会检查最终 HTTPS 返回的 studio.html 与发布文件逐字节一致。没有从服务器回写 GitHub 的令牌。
 
+## 登录授权检查
+
+首次启动会通过本机 HTTPS 请求一次 `/auth/authorize`，确认 IAM 能在 Redis 中建立短期授权事务，并返回带有事务编号的同站跳转。检查不会提交用户密码、保存 Cookie 或跟随跳转。仍需从浏览器验证公网访问、账号登录和菜单权限。日常前端更新只校验静态文件，避免认证服务故障引发前端回退。
+
+如果出现 `Unable to connect to Redis`，先在宿主机运行 `docker exec g2rain-full-redis-1 redis-cli ping`。若返回 `PONG`，但 IAM 日志显示读取 `g2rain-iam.yml` 或 `g2rain-token-keypair.yml` 时收到 403、随后连接 `localhost:6379`，请先确认 Nacos 登录已恢复，再执行 `docker restart g2rain-full-g2rain-iam-1`。这会短暂中断认证。等 IAM 就绪后从 `/main/home` 发起全新登录。若首次部署处于 failed，排除故障后使用下文的 `retry`。不要清空 Redis，也不要分享原始认证日志。
+
 ## 本机验收与维护
 
 ```bash

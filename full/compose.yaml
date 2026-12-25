@@ -21,6 +21,7 @@ x-java: &java
   JAVA_TOOL_OPTIONS: >-
     -Xms80m -Xmx288m -XX:+UseSerialGC -Xss512k -XX:ActiveProcessorCount=2
     -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=48m -XX:+ExitOnOutOfMemoryError
+    -DNACOS.CONNECT.TIMEOUT=5000 -DNACOS.READ.TIMEOUT=30000
 
 x-java-deploy: &java-deploy
   resources:
@@ -173,6 +174,9 @@ services:
     ports: !reset []
     environment:
       <<: *java
+      # IAM 的默认配置允许忽略 Nacos 读取异常，可能在缺少 Redis 和签名配置时仍监听 8080。
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: ${NACOS_SERVER_ADDR:-nacos:8848}
+      SPRING_CONFIG_IMPORT: "nacos:g2rain-iam.yml?group=g2rain-iam,nacos:g2rain-token-keypair.yml?group=g2rain"
       BASE_URL: ${PLATFORM_BASE_URL}
       G2RAIN_IAM_BASE_URL: ${PLATFORM_BASE_URL}
     deploy: *java-deploy
