@@ -18,7 +18,7 @@ esac
 [[ $# == 1 ]] || die "仅接受一个操作"
 if [[ "$mode" == --install ]]; then
   [[ "$EUID" == 0 ]] || die "安装 systemd 服务需要在服务器本地使用 root 权限"
-  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die "请从未修改的已审核提交安装"
+  git diff --quiet HEAD -- || die "请从未修改的已审核提交安装"
 fi
 for tool in bash git python3 openssl docker systemctl curl tar; do
   command -v "$tool" >/dev/null || die "缺少 $tool"
@@ -59,7 +59,17 @@ for url in https://api.github.com/repos/Yifan-Chang-Jerry/g2rain-deploy https://
   esac
 done
 docker_root=$(docker info --format '{{.DockerRootDir}}')
-df -h "$docker_root"
+df -h "$docker_root" /opt
+/usr/bin/python3 -IB - "$docker_root" <<'PY'
+import os, sys
+for path in set([sys.argv[1], "/opt"]):
+    fs = os.statvfs(path)
+    remaining = fs.f_bavail * fs.f_frsize
+    if remaining < 1024**3:
+        raise SystemExit(f"{path} 可用空间不足 1 GiB，停止安装以保护现有数据")
+    if path == sys.argv[1] and remaining < 40 * 1024**3:
+        print("警告，Docker 数据盘可用空间低于建议值 40 GiB，请核对拉取镜像与数据增长所需空间。")
+PY
 echo "建议至少 4 核、16 GB 内存和 40 GB 可用磁盘。HTTPS 可达并不保证 Docker 能拉取所有镜像。"
 [[ "$mode" == --install ]] || exit 0
 
@@ -91,6 +101,9 @@ bind = str(ipaddress.IPv4Address(os.environ["FULL_BIND"]))
 with socket.socket() as sock:
     sock.bind((bind, int(port)))
 PY
+if [[ "$FULL_BIND" == 127.* ]]; then
+  echo '仅本机可访问。如需外部访问，请在首次部署前确认反向代理或内网监听地址。'
+fi
 umask 077
 staging=$(mktemp -d /opt/.g2rain-ctyun.XXXXXXXX)
 trap 'if [[ -n "$staging" ]]; then rm -rf -- "$staging"; fi' EXIT

@@ -162,6 +162,14 @@ def order(run):
     return run["number"], run["attempt"]
 
 
+def check_storage():
+    root = subprocess.check_output(["docker", "info", "--format", "{{.DockerRootDir}}"],
+                                   text=True).strip()
+    for path in (ROOT, Path(root)):
+        fs = os.statvfs(path)
+        require(fs.f_bavail * fs.f_frsize >= 1024**3, "可用磁盘不足 1 GiB，保留现有服务，暂停更新")
+
+
 def sync(state, retry=False):
     # An interrupted switch must not make a partially started database look like
     # an empty host. Stop repeating a failed rollout on every timer tick.
@@ -179,6 +187,7 @@ def sync(state, retry=False):
     if "failed" in state and order(run) <= order(state["failed"]):
         if not retry or order(run) != order(state["failed"]):
             return
+    check_storage()
     version = stage(run)
     print("安装", release_name(run), run["commit"], flush=True)
     state["pending"] = version

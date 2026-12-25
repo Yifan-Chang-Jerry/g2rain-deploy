@@ -2,6 +2,8 @@
 
 需要智能体、知识库、模型、工具和会话菜单时，在仓库根目录运行 `./full.sh up`。它使用发布镜像，首次安装不需要克隆业务源码、编译 Java 或运行 `init-once.sh`。
 
+在天翼云服务器使用 GitHub 手动发布时，请先按[一次接入步骤](ctyun.md)操作，避免提前用默认 localhost 初始化登录回调。
+
 ## 启动和登录
 
 准备 Linux、Bash、Docker Engine、Docker Compose V2.24.4 或更新版本、Python 3.10+ 和 OpenSSL 1.1.1+。Python 需要 `bcrypt` 模块，旧版 Linux Python 也可使用自带的 `crypt` 和系统 bcrypt 支持。镜像来自 GHCR 和 Docker Hub。建议至少为本地试用预留 4 核、16 GB 内存和 40 GB 可用磁盘。使用 VFS 存储驱动时，镜像层会额外占用空间。请为 Milvus 预留磁盘余量，使用率过高时其写入保护会使授权或建表超时。
@@ -22,6 +24,8 @@ docker context show
 | `./full.sh up` | 准备并启动 29 个服务，等待健康检查通过 |
 | `./full.sh console` | 新装只启动 27 个服务，保留所有管理页面，跳过 Docling 和 Milvus |
 | `./full.sh demo` | 为运行中的控制台构建并启用 [AI 功能演示](ai-studio.md) |
+| `./full.sh up-demo` | 用已验证的预构建控制台初始化并启动 29 个服务 |
+| `./full.sh demo-apply` | 只重建已运行的主应用壳，加载预构建静态目录 |
 | `./full.sh demo-off` | 恢复镜像原有的前端资源，仅重建主应用壳 |
 | `./full.sh ps` | 查看容器和健康状态 |
 | `./full.sh logs g2rain-knowledge` | 查看指定服务的最近 120 行日志 |

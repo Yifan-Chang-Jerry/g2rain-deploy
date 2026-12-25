@@ -9,7 +9,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zipfile
 
 import sync
@@ -44,6 +44,9 @@ class ReleaseTest(unittest.TestCase):
         env = patch.dict(os.environ, FULL_HOST="test.example", FULL_PORT="10443", FULL_BIND="0.0.0.0")
         env.start()
         self.addCleanup(env.stop)
+        storage = patch.object(sync, "check_storage")
+        self.disk = storage.start()
+        self.addCleanup(storage.stop)
         self.run_data = dict(id=123, run_number=3, run_attempt=1, head_sha=RUN["commit"],
                              event="workflow_dispatch", head_branch="main", status="completed",
                              conclusion="success", repository={"full_name": sync.REPO},
@@ -162,6 +165,25 @@ class ReleaseTest(unittest.TestCase):
             sync.sync(state, retry=True)
             self.assertNotIn("failed", state)
             self.assertNotEqual(sync.CURRENT.resolve(), previous)
+
+    def test_low_disk_stops_before_activation(self):
+        self.disk.side_effect = ValueError("磁盘不足")
+        with patch.object(sync, "download", side_effect=self.request), patch.object(sync, "stage") as stage:
+            with self.assertRaisesRegex(ValueError, "磁盘不足"):
+                sync.sync({})
+            self.assertFalse(stage.called)
+            self.assertFalse(sync.CURRENT.exists())
+            self.assertFalse(sync.STATE.exists())
+
+    def test_https_probe_requires_exact_content(self):
+        sync.CURRENT.mkdir()
+        (sync.CURRENT / "studio.html").write_bytes(b"complete page")
+        reply = Mock(returncode=0, stdout=b"partial page")
+        with patch.object(sync.subprocess, "run", return_value=reply), patch.object(sync.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                sync.probe()
+            reply.stdout = b"complete page"
+            sync.probe()
 
     def test_interruption_and_first_failure(self):
         state = {}
