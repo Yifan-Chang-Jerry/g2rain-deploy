@@ -6,10 +6,16 @@ state=.g2rain-full
 cmd=${1:-up}
 if (( $# )); then shift; fi
 
+usage() {
+  echo "用法 ./full.sh [up|console|prepare|check|ps|stop|demo|demo-off|logs [服务名...]]"
+  echo "up-demo 初始化完整平台并启用预构建前端，demo-apply 仅替换已运行的前端"
+}
+
 case "$cmd" in
-  up|console|prepare|check|ps|stop|demo|demo-off) [[ $# == 0 ]] || { echo "多余的参数 $*" >&2; exit 2; } ;;
+  -h|--help) usage; exit 0 ;;
+  up|console|prepare|check|ps|stop|demo|demo-off|up-demo|demo-apply) [[ $# == 0 ]] || { echo "多余的参数 $*" >&2; exit 2; } ;;
   logs) ;;
-  *) echo "用法 ./full.sh [up|console|prepare|check|ps|stop|demo|demo-off|logs [服务名...]]" >&2; exit 2 ;;
+  *) usage >&2; exit 2 ;;
 esac
 
 # 明确列出上游模块，避免加载其他部署的本地片段。
@@ -37,9 +43,17 @@ if [[ "$cmd" == check ]]; then
   exit 0
 fi
 
+if [[ "$cmd" == up-demo || "$cmd" == demo-apply ]]; then
+  bundle=demo/.build/console
+  [[ -s "$bundle/index.html" && -s "$bundle/studio.html" && -d "$bundle/assets" ]] ||
+    { echo "缺少预构建控制台，拒绝调整服务" >&2; exit 1; }
+  args+=(-f demo/compose.yaml)
+  static_check
+fi
+
 if [[ ! -e "$state" ]]; then
   case "$cmd" in
-    up|console|prepare)
+    up|up-demo|console|prepare)
       volumes=$(docker volume ls -q --filter label=com.docker.compose.project=g2rain-full)
       if [[ -n "$volumes" ]]; then
         echo "检测到已有 g2rain-full 数据卷，请先恢复对应的 $state 目录，拒绝重新生成密钥" >&2
@@ -50,7 +64,7 @@ if [[ ! -e "$state" ]]; then
   esac
 fi
 case "$cmd" in
-  up|console|prepare) python3 full/prepare.py --validate ;;
+  up|up-demo|console|prepare|demo-apply) python3 full/prepare.py --validate ;;
 esac
 
 dc() {
@@ -60,7 +74,7 @@ dc config --quiet
 case "$cmd" in
   prepare) echo "配置已就绪，凭据保存在 $state，本次未执行启动操作" ;;
   ps|stop) dc "$cmd" ;;
-  demo|demo-off)
+  demo|demo-apply|demo-off)
     # Only replace static assets in the running console. Never initialize or restart its dependencies.
     if [[ -z "$(dc ps --status running -q g2rain-main-shell)" ]]; then
       echo "请先启动完整版或控制台模式，离线演示可直接运行 ./demo.sh" >&2
@@ -75,7 +89,7 @@ case "$cmd" in
     echo "请刷新控制台 $(sed -n 's/^PLATFORM_BASE_URL=//p' "$state/.env")/main/home"
     ;;
   logs) dc logs --tail 120 "$@" ;;
-  up|console)
+  up|up-demo|console)
     # 官方 Kafka 镜像使用 uid 1000，空命名卷的顶层默认由 root 持有。
     dc run --rm --no-deps --user 0:0 --entrypoint chown kafka 1000:1000 /tmp/kraft-combined-logs
     dc up -d --wait --wait-timeout 1200

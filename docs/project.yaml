@@ -20,6 +20,8 @@ project:
   entrypoints:
     offlineDemo: ./demo.sh
     studio: ./full.sh demo
+    ctyunInstall: bash deploy/ctyun/install.sh --install
+    ctyunPublish: .github/workflows/ctyun.yml
     release: ./full.sh up
     console: ./full.sh console
     initialize: ./init-once.sh
@@ -58,6 +60,7 @@ project:
       businessDataMigration: not-run
   documentation:
     entry: docs/index.md
+    ctyun: docs/operations/ctyun.md
     release: docs/operations/full-platform.md
     studio: docs/operations/ai-studio.md
     topology: docs/architecture/topology.md

@@ -1,5 +1,9 @@
 # 命令参考
 
+## 天翼云部署
+
+`bash deploy/ctyun/install.sh --check` 检查服务器，`--install` 在目标机安装定时器。首次拉取成功后用 `./full.sh up-demo` 启动 29 个服务，后续由 `./full.sh demo-apply` 更新预构建前端。两个命令都需要已验证的静态文件。详见[天翼云手动发布](ctyun.md)。
+
 ## AI 与权限功能演示
 
 `./demo.sh` 构建离线单文件，`./demo.sh shell` 额外构建主应用静态资源。对于已运行的发布版控制台，`./full.sh demo` 构建并启用演示菜单，`./full.sh demo-off` 恢复。切换只重建主应用前端，详见[AI 与权限功能演示](ai-studio.md)。
