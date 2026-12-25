@@ -7,11 +7,13 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import parse_qs, urlencode, urlsplit
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,23 +138,50 @@ def activate(run):
     link.replace(CURRENT)
 
 
-def probe():
+def https_target():
     # The public hostname may resolve to a NAT address the host itself cannot reach.
     host = os.environ["FULL_HOST"]
     port = os.environ["FULL_PORT"]
     bind = os.environ["FULL_BIND"]
     address = "127.0.0.1" if bind == "0.0.0.0" else bind
-    url = f"https://{host}:{port}/main/studio.html"
+    base = f"https://{host}" if port == "443" else f"https://{host}:{port}"
+    args = ["curl", "-q", "-fsS", "--max-time", "8", "--noproxy", "*", "--cacert",
+            str(ROOT / ".g2rain-full/tls/server.crt"), "--connect-to", f"::{address}:{port}"]
+    return base, args
+
+
+def probe():
+    base, args = https_target()
     expected = (CURRENT / "studio.html").read_bytes()
     for _ in range(10):
-        result = subprocess.run(
-            ["curl", "-q", "-fsS", "--max-time", "8", "--noproxy", "*", "--cacert",
-             str(ROOT / ".g2rain-full/tls/server.crt"), "--connect-to",
-             f"::{address}:{port}", url], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        result = subprocess.run([*args, base + "/main/studio.html"],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if result.returncode == 0 and result.stdout == expected:
             return
         time.sleep(3)
     raise RuntimeError("HTTPS 入口无法返回所选版本的控制台，请检查服务和证书")
+
+
+def probe_authorization():
+    # Creating the normal short-lived transaction exercises IAM's Redis read and write.
+    # Never follow or log a redirect, persist cookies or submit user credentials.
+    base, args = https_target()
+    for attempt in range(3):
+        query = urlencode({"clientId": secrets.token_hex(24), "applicationCode": "g2rain-main-shell",
+                           "responseType": "code", "redirectUri": base + "/main/sso_callback"})
+        result = subprocess.run([*args, "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}",
+                                 base + "/auth/authorize?" + query],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        code, _, location = result.stdout.partition(b" ")
+        if result.returncode == 0 and code == b"302":
+            target = urlsplit(location.decode(errors="replace"))
+            if (target.scheme == "https" and target.netloc.lower() == urlsplit(base).netloc.lower()
+                    and target.path == "/auth/authorize" and parse_qs(target.query).get("tid")):
+                print("IAM 授权入口已成功创建登录事务", flush=True)
+                return
+        if attempt < 2:
+            time.sleep(5)
+    raise RuntimeError("IAM 授权入口未创建登录事务，请检查 IAM 的 Nacos 配置加载和 Redis 连接")
 
 
 def apply_version(run, first=False):
@@ -160,6 +189,8 @@ def apply_version(run, first=False):
     command = "up-demo" if first else "demo-apply"
     subprocess.run([str(ROOT / "full.sh"), command], cwd=ROOT, check=True, timeout=3600)
     probe()
+    if first:
+        probe_authorization()
 
 
 def order(run):
