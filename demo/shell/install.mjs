@@ -22,7 +22,27 @@ for (const asset of ['brand.ts', 'china-telecom.png']) {
   copyFileSync(join('src', asset), join(root, 'src/assets/brand', asset))
 }
 adapt('index.html', [
+  ['<title>谷雨G2rain-控制台</title>', '<title>中国电信 · 控制台</title>'],
   ['<link rel="icon" type="image/png" href="/favicon.png" />', '<link rel="icon" href="data:," />'],
+])
+adapt('shell/layout/MainLayout.vue', [
+  ['\n    <!-- 页脚 -->\n    <Footer />\n', ''],
+  ["import Footer from './Footer.vue';\n", ''],
+])
+adapt('views/auth/Logout.vue', [
+  [
+    "{{ $t('MS_HDR_LOGO', '谷雨开源SaaS平台') }}",
+    '<img :src="logo" height="44" alt="中国电信 China Telecom" />',
+  ],
+  [
+    "import { ref, onMounted, onUnmounted } from 'vue';",
+    "import logo from '@/assets/brand/brand';\nimport { ref, onMounted, onUnmounted } from 'vue';",
+  ],
+  [
+    "{{ $t('MS_AU_LOGOUT_DESC_PREFIX', '感谢您使用 谷雨开源SaaS平台。您的账户已在本应用退出，如果要彻底退出请访问') }}",
+    '您已退出控制台。如需退出所有应用，请访问',
+  ],
+  ["{{ $t('MS_AU_IAM_LINK', '谷雨开源SaaS平台 IAM系统') }}", '中国电信统一身份认证平台'],
 ])
 adapt('shell/layout/Header.vue', [
   [

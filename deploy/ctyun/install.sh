@@ -6,7 +6,7 @@ base=/opt/g2rain-ctyun
 units=/etc/systemd/system
 name=g2rain-ctyun
 runtime=(full.sh full compose.yaml business.d env.example config/nginx
-  config/mysql/g2rain-cms.sql demo/compose.yaml deploy/ctyun)
+  config/mysql/g2rain-cms.sql demo/compose.yaml demo/src/china-telecom.png deploy/ctyun)
 die() { echo "$*" >&2; exit 1; }
 case "${1:-}" in
   --check|--install|--pack|--bundle) mode=$1 ;;
@@ -196,6 +196,9 @@ else
   git rev-parse HEAD > "$staging/installed-commit"
 fi
 printf 'FULL_HOST=%s\nFULL_PORT=%s\nFULL_BIND=%s\n' "$FULL_HOST" "$FULL_PORT" "$FULL_BIND" > "$staging/ctyun.env"
+# IAM serves the login HTML independently of the replaceable console ZIP.
+install -m 0644 "$staging/deploy/ctyun/iam-brand-telecom.inc" "$staging/demo/src/china-telecom.png" \
+  "$staging/config/nginx/conf.d/"
 # The nginx container must traverse the mounted configuration directory.
 chmod 755 "$staging/config/nginx" "$staging/config/nginx/conf.d" "$staging/full/milvus"
 chmod 644 "$staging/config/nginx/nginx.conf" "$staging/config/nginx/conf.d/"* \

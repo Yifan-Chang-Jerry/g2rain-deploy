@@ -159,7 +159,7 @@ function App() {
     return () => window.removeEventListener('hashchange', change)
   }, [])
   useEffect(() => {
-    document.title = titles[page] + ' · G2rain 控制台'
+    document.title = titles[page] + ' · 中国电信控制台'
   }, [page])
 
   return (
