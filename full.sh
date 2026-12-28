@@ -27,7 +27,7 @@ args+=(-f full/compose.yaml)
 if [[ "$cmd" == console ]]; then args+=(-f full/console.yaml); fi
 
 # 防止终端中同名的数据库变量覆盖渲染 SQL 时使用的值。
-unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD MYSQL_USER MYSQL_DATABASE REDIS_PASSWORD \
+unset TELECOM_PORTALS MYSQL_ROOT_PASSWORD MYSQL_PASSWORD MYSQL_USER MYSQL_DATABASE REDIS_PASSWORD \
   NACOS_AUTH_TOKEN NACOS_AUTH_IDENTITY_KEY NACOS_AUTH_IDENTITY_VALUE NACOS_MYSQL_PASSWORD \
   NACOS_MYSQL_USER NACOS_USER_PASSWORD NACOS_DATABASE NACOS_SERVER_ADDR NACOS_NAMESPACE \
   CHAT_ENTRY MILVUS_TOKEN MILVUS_BOOTSTRAP_TOKEN PLATFORM_BASE_URL NGINX_HTTPS_PORT IAM_BASE_URL SPRING_PROFILES_ACTIVE
@@ -45,6 +45,7 @@ static_check
 if [[ "$cmd" == check ]]; then
   static_check -f full/console.yaml
   static_check -f demo/compose.yaml
+  static_check -f demo/compose.yaml -f demo/portals.yaml
   static_check -f full/console.yaml -f demo/compose.yaml
   exit 0
 fi
@@ -54,6 +55,11 @@ if [[ "$cmd" == up-demo || "$cmd" == demo-apply ]]; then
   [[ -s "$bundle/index.html" && -s "$bundle/studio.html" && -d "$bundle/assets" ]] ||
     { echo "缺少预构建控制台，拒绝调整服务" >&2; exit 1; }
   args+=(-f demo/compose.yaml)
+  # Only the offline installer includes the other shells. A daily console
+  # release remains compatible with existing main-only installations.
+  if [[ "$cmd" == up-demo && -d demo/.build/portals ]]; then
+    args+=(-f demo/portals.yaml)
+  fi
   static_check
 fi
 

@@ -1,0 +1,26 @@
+# The two independent entry points keep their original Lua, keys and env-config.js.
+services:
+  g2rain-admin-shell:
+    volumes:
+      - type: bind
+        source: ${TELECOM_PORTALS:-./demo/.build/portals}/admin/assets
+        target: /usr/local/openresty/nginx/html/assets
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${TELECOM_PORTALS:-./demo/.build/portals}/admin/index.html
+        target: /usr/local/openresty/nginx/html/index.html
+        read_only: true
+        bind: { create_host_path: false }
+  g2rain-chat-shell:
+    volumes:
+      - type: bind
+        source: ${TELECOM_PORTALS:-./demo/.build/portals}/chat/assets
+        target: /usr/local/openresty/nginx/html/assets
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${TELECOM_PORTALS:-./demo/.build/portals}/chat/index.html
+        target: /usr/local/openresty/nginx/html/index.html
+        read_only: true
+        bind: { create_host_path: false }

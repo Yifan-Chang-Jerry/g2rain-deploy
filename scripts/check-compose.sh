@@ -108,5 +108,14 @@ release_model -f demo/compose.yaml | jq -e '
       all($assets[]; .type == "bind" and .read_only and (.bind.create_host_path != true)))) and
   ([.services[].ports[]? | [.host_ip, .target]] == [["127.0.0.1",443]])
 ' >/dev/null || { echo "演示控制台应只增加三个只读静态挂载" >&2; exit 1; }
+release_model -f demo/compose.yaml -f demo/portals.yaml | jq -e '
+  .services as $s | ($s | length) == 29 and
+  all(["g2rain-admin-shell", "g2rain-chat-shell"][];
+    $s[.].volumes as $v |
+    ($v | any(.target == "/usr/local/openresty/nginx/lua/keys" and .read_only)) and
+    ([$v[] | select(.target | startswith("/usr/local/openresty/nginx/html/"))] as $files |
+      ($files | map(.target | split("/")[-1]) | sort) == ["assets","index.html"] and
+      all($files[]; .type == "bind" and .read_only and (.bind.create_host_path != true))))
+' >/dev/null || { echo "管理平台和聊天端的只读挂载异常" >&2; exit 1; }
 for f in full/milvus/*.sh; do sh -n "$f"; done
 echo "发布镜像配置检查通过，完整部署 29 个服务，控制台模式 27 个服务"

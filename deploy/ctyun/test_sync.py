@@ -281,6 +281,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertNotIn(" up ", (self.root / "calls").read_text())
         sync.CURRENT.mkdir()
         sync.unpack(self.zip, digest(self.zip), sync.CURRENT)
+        (sync.BUILD / "portals").mkdir()
         for cmd in ("up-demo", "demo-apply"):
             (self.root / "calls").write_text("")
             result = run(cmd)
@@ -289,6 +290,7 @@ class ReleaseTest(unittest.TestCase):
             updates = [c for c in calls if " up " in c]
             self.assertEqual(len(updates), 1)
             self.assertIn("-f demo/compose.yaml", updates[0])
+            self.assertEqual("-f demo/portals.yaml" in updates[0], cmd == "up-demo")
             self.assertIn("--wait", updates[0])
             self.assertEqual("--no-deps" in updates[0], cmd == "demo-apply")
             if cmd == "demo-apply":
