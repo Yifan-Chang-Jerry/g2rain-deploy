@@ -32,6 +32,7 @@ location /api/ {
 
 # IAM代理
 location /auth/ {
+    include /etc/nginx/conf.d/iam-brand-*.inc;
     set $upstream_iam g2rain-iam:8080;
     proxy_pass http://$upstream_iam;
     proxy_set_header X-Forwarded-Host $http_host;

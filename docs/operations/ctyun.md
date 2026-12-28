@@ -106,6 +106,25 @@ cat images.txt
 
 安装目录固定为 `/opt/g2rain-ctyun`，仅提取固定提交中的平台运行文件及接收程序。初次安装后启用 `g2rain-ctyun.timer`，约 20 至 45 秒后开始检查。若已有成功发布，将直接接收最新版本。若没有成功发布，等待首次手动发布。未合并工作流、Actions 被禁用或 GitHub 受限时可能看到 HTTP 404 或 403。
 
+## 登录页与控制台品牌
+
+新安装的天翼云演示环境已启用中国电信登录页。控制台的公共页脚在构建时移除，日常通过下方的 GitHub 发布更新。登录页由 IAM 单独生成。平台 Nginx 仅替换 HTML 中的固定品牌元素，直接使用随安装包提供的中国电信图片。表单、登录接口和回调仍由原服务处理。升级 IAM 镜像时请重新核对模板是否匹配。
+
+旧服务器只需额外更新一次平台 Nginx。先按上方说明核验新版 `g2rain-ctyun.tar.gz` 的 SHA-256，然后在服务器本地执行以下命令。无需重新安装平台，也不涉及服务器上原有的其他站点。
+
+```bash
+(
+  set -eu
+  src=$(mktemp -d)
+  tar --no-same-owner -xzf /data/g2rain-ctyun.tar.gz -C "$src"
+  bash "$src/deploy/ctyun/update-login.sh"
+)
+```
+
+脚本只接受 `g2rain-full` 项目中挂载了目标目录的 Nginx，默认目录为 `/opt/g2rain-ctyun`。有自定义路由时会停止。它在平台目录内备份原配置，通过 `nginx -t` 后平滑重载。检查或重载命令失败时尝试恢复。用无痕窗口从 `/main/home` 进入，核对登录页的白色标志和“中国电信统一身份认证”。登录后检查首页与模型微调页的内容区是否延伸至窗口底部。
+
+如需恢复原始 IAM 外观，将 `config/nginx/conf.d/iam-brand-telecom.inc` 移到配置目录外，执行 `docker exec g2rain-full-nginx-1 nginx -t && docker exec g2rain-full-nginx-1 nginx -s reload`。前端版本回滚与登录页外观互相独立。
+
 ## 在 GitHub 点发布
 
 打开 [发布天翼云控制台](https://github.com/Yifan-Chang-Jerry/g2rain-deploy/actions/workflows/ctyun.yml)，点 **Run workflow**，选 **main**，再次点 **Run workflow**。若配置审批则按提示批准。提交、推送、外部 PR 和普通 Release 均不会触发部署。日常界面改动合入 main 后重复本步骤即可。

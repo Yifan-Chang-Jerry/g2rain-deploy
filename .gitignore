@@ -77,3 +77,8 @@ config/*
 /console.zip
 /g2rain-ctyun.tar.gz
 /deploy/ctyun/__pycache__/
+
+# 在本地演示环境按需启用的 IAM 登录外观和路由备份
+/config/nginx/conf.d/iam-brand-telecom.inc
+/config/nginx/conf.d/china-telecom.png
+/login-backup.*/
