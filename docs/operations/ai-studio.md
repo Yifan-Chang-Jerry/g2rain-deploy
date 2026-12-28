@@ -83,13 +83,15 @@
 ./full.sh demo
 ```
 
-刷新并登录已有控制台，按上方[菜单位置](#菜单位置)展开对应的业务分组。从原有首页进入可沿用现有 SSO 登录过程。
+刷新并登录已有控制台，按上方[菜单位置](#菜单位置)展开对应的业务分组。演示版移除了首页菜单、固定标签和项目介绍。旧地址 `/main/home` 和 `/main/` 沿用原有 SSO 登录，默认打开工作流编排。已有的功能页链接优先，关闭最后一个标签后回到工作流。若已有同名原生菜单，改用可用的演示页。
 
 `./full.sh demo` 先调用 `./demo.sh shell`。脚本按锁文件安装依赖，从 GitHub 读取固定的 [g2rain-main-shell 提交](https://github.com/g2rain/g2rain-main-shell/tree/f9668f61c4c55731728abbcd21a2c277d9c705a9)，在临时目录中接入菜单、路由与隔离的 iframe。演示页不会收到主应用的 Token。上游源码结构不匹配或构建失败时不会执行容器切换。可单独运行 `./demo.sh shell` 做构建验证。
 
 `demo/compose.yaml` 只读挂载构建好的 `assets`、`index.html` 和 `studio.html`，沿用镜像原有的登录、签名和运行时配置。Compose 仅重建 `g2rain-main-shell`，没有新端口、IAM 种子数据或数据库迁移。演示菜单对该壳的登录用户可见，独立静态页面只含公开示例，不能作为权限控制边界。不要在静态资源中放入真实客户资料或凭据。
 
-演示控制台使用中国电信标志，不显示公共页脚。登录页由 IAM 单独提供。天翼云新安装包已包含登录页品牌配置，旧安装见[登录页与控制台品牌](ctyun.md#登录页与控制台品牌)。从仓库直接启动的演示环境可在仓库根目录运行 `bash deploy/ctyun/update-login.sh "$PWD"` 启用同样的登录页。此选项会重载平台 Nginx，与 `demo-off` 分开管理。
+演示控制台使用中国电信标志，不显示公共页脚。已知的预置租户、人员、角色和多语言名称只在只读展示处使用别名。编辑框、业务数据、应用编码、接口路径和许可证保持原值。
+
+`./demo.sh shell` 还会按 `demo/shell/build.sh` 固定的提交分别编译管理端和聊天端。已运行的环境可在仓库根目录执行 `bash deploy/ctyun/update-portals.sh "$PWD"`，为这两个入口启用 `demo/portals.yaml` 的静态挂载。登录页由 IAM 单独提供。执行 `bash deploy/ctyun/update-login.sh "$PWD"` 可启用同样的登录页并重载平台 Nginx。这两项单独管理，`demo-off` 仅撤销主控制台的覆盖层。天翼云安装见[登录页与控制台品牌](ctyun.md#登录页与控制台品牌)。
 
 ### 移除演示菜单
 

@@ -121,9 +121,26 @@ cat images.txt
 )
 ```
 
-脚本只接受 `g2rain-full` 项目中挂载了目标目录的 Nginx，默认目录为 `/opt/g2rain-ctyun`。有自定义路由时会停止。它在平台目录内备份原配置，通过 `nginx -t` 后平滑重载。检查或重载命令失败时尝试恢复。用无痕窗口从 `/main/home` 进入，核对登录页的白色标志和“中国电信统一身份认证”。登录后检查首页与模型微调页的内容区是否延伸至窗口底部。
+脚本只接受 `g2rain-full` 项目中挂载了目标目录的 Nginx，默认目录为 `/opt/g2rain-ctyun`。有自定义路由时会停止。它在平台目录内备份原配置，通过 `nginx -t` 后平滑重载。检查或重载命令失败时尝试恢复。用无痕窗口从 `/main/home` 进入，核对登录页的白色标志和“中国电信统一身份认证”。登录后默认进入工作流编排，不再展示首页菜单、首页标签、平台介绍或项目外链。收藏的功能页仍可直接进入。
 
 如需恢复原始 IAM 外观，将 `config/nginx/conf.d/iam-brand-telecom.inc` 移到配置目录外，执行 `docker exec g2rain-full-nginx-1 nginx -t && docker exec g2rain-full-nginx-1 nginx -s reload`。前端版本回滚与登录页外观互相独立。
+
+## 独立管理平台和 AI 助手
+
+日常 `console.zip` 只更新 `/main/`。新版 `--bundle` 初装包还为 `/admin/` 和 `/chat/` 启用中国电信界面。管理端默认显示账号管理，聊天端同步替换旧的推荐提问和多语言提示。已有服务器或从 Git 安装的服务器需要单独更新这两个入口，无需重装平台或再次更新登录页。
+
+从本次工作流的 `g2rain-ctyun-install` 下载并核验 `g2rain-ctyun.tar.gz`。确认 Docker 指向本机、平台服务与备份正常，且没有正在执行的发布。上传到 `/data/` 后在服务器执行以下命令。
+
+```bash
+(
+  set -eu
+  src=$(mktemp -d)
+  tar --no-same-owner -xzf /data/g2rain-ctyun.tar.gz -C "$src"
+  bash "$src/deploy/ctyun/update-portals.sh"
+)
+```
+
+脚本核对运行中的两个容器和安装目录，将静态文件保存到 `demo/.build/portals.*`，仅重建 `g2rain-admin-shell` 和 `g2rain-chat-shell`。这两个入口会短暂中断。脚本禁止拉取镜像，保留原有运行配置、密钥和后端服务。它会等待健康检查并比对两个入口的 HTML。失败会尝试恢复原挂载。成功后请在浏览器刷新两个入口。保留运行中的挂载目录，如需回退可从上一次核验过的安装包执行同一脚本。
 
 ## 在 GitHub 点发布
 

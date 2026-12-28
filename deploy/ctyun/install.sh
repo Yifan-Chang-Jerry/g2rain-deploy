@@ -6,7 +6,7 @@ base=/opt/g2rain-ctyun
 units=/etc/systemd/system
 name=g2rain-ctyun
 runtime=(full.sh full compose.yaml business.d env.example config/nginx
-  config/mysql/g2rain-cms.sql demo/compose.yaml demo/src/china-telecom.png deploy/ctyun)
+  config/mysql/g2rain-cms.sql demo/compose.yaml demo/portals.yaml demo/src/china-telecom.png deploy/ctyun)
 die() { echo "$*" >&2; exit 1; }
 case "${1:-}" in
   --check|--install|--pack|--bundle) mode=$1 ;;
@@ -32,6 +32,12 @@ if [[ "$mode" == --pack ]]; then
   git archive HEAD "${runtime[@]}" | tar --no-same-owner -x -C "$staging"
   git rev-parse HEAD > "$staging/installed-commit"
   cp console.zip "$staging/initial.zip"
+  for app in admin chat; do
+    dir=demo/.build/portals/$app
+    mkdir -p "$staging/$dir/assets"
+    cp "$dir/index.html" "$staging/$dir/"
+    cp "$dir"/assets/*.{css,js} "$staging/$dir/assets/"
+  done
   sha256sum console.zip | cut -d' ' -f1 > "$staging/initial.sha256"
   ./full.sh images > "$staging/images.txt"
   tar --numeric-owner --owner=0 --group=0 --mode=go-w -czf g2rain-ctyun.tar.gz -C "$staging" .
@@ -190,7 +196,8 @@ echo "[4/5] 安装运行文件。登录地址 https://$FULL_HOST:$FULL_PORT/main
 umask 077
 staging=$(mktemp -d /opt/.g2rain-ctyun.XXXXXXXX)
 if [[ "$mode" == --bundle ]]; then
-  tar -cf - "${runtime[@]}" installed-commit initial.zip initial.sha256 images.txt | tar --no-same-owner -x -C "$staging"
+  tar -cf - "${runtime[@]}" demo/.build/portals installed-commit initial.zip initial.sha256 images.txt | tar --no-same-owner -x -C "$staging"
+  chmod -R a+rX "$staging/demo/.build/portals"
 else
   git archive HEAD "${runtime[@]}" | tar --no-same-owner -x -C "$staging"
   git rev-parse HEAD > "$staging/installed-commit"

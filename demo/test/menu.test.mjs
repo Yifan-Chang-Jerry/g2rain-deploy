@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { withStudioMenus, studioEntries, studioSlug, sharedWorkspace } from '../shell/studio.ts'
+import {
+  withStudioMenus,
+  studioEntries,
+  studioSlug,
+  sharedWorkspace,
+  landingMenu,
+} from '../shell/studio.ts'
+import { displayLabel } from '../shell/labels.ts'
 import { groups, titles } from '../src/pages.ts'
 
 const group = (menuCode, title, children = []) => ({
@@ -12,6 +19,44 @@ const group = (menuCode, title, children = []) => ({
 })
 const sub = (code, title) => ({ key: code, menuCode: code, title, type: 'sub', routePath: '/' + code })
 const names = (items) => items.map((item) => item.title)
+
+test('legacy shell home routes resolve to a real studio tab without hiding sub-app routes', () => {
+  const home = ['/', '/home', '/main/home'].map((routePath) => ({
+    type: 'main',
+    routePath,
+    title: '首页',
+  }))
+  const native = sub('home', '业务概览')
+  const menus = withStudioMenus([...home, native, group('old', '旧入口', [...home, native])])
+  assert.ok(!names(menus).includes('首页'))
+  assert.ok(menus.includes(native))
+  assert.deepEqual(menus.find((item) => item.menuCode === 'old').children, [native])
+  const target = landingMenu(menus)
+  assert.equal(target.routePath, '/studio/workflow')
+  assert.ok(menus.some((menu) => menu.children?.includes(target)))
+  const collision = withStudioMenus([group('agent_menu', '智能体管理', [sub('native', '工作流编排')])])
+  assert.notEqual(landingMenu(collision).routePath, '/studio/workflow')
+  const passport = { type: 'main', key: 'init-passport', routePath: '/passport' }
+  assert.equal(landingMenu([group('init', '初始化', [passport])]), passport)
+})
+
+test('display aliases cover sample names, prompts and remote translations, leaving technical codes intact', () => {
+  assert.equal(displayLabel(' 谷雨开源社区 '), ' 中国电信演示租户 ')
+  assert.equal(displayLabel('谷雨超管角色'), '演示管理角色')
+  assert.equal(displayLabel('G2rain 适合哪些客服场景？'), '智能客服适合哪些业务场景？')
+  assert.equal(displayLabel('如何在企业环境中部署 G2rain？'), '如何在企业环境中部署智能客服？')
+  for (const label of [
+    'G2rain Chat 由 AI 生成内容',
+    'G2rain Chat uses AI',
+    'G2rain Chatの回答',
+    '谷雨原生',
+  ]) {
+    assert.doesNotMatch(displayLabel(label), /g2rain|谷雨/i)
+  }
+  for (const label of ['g2rain-main-shell', 'G2RAIN_MODEL', '/g2rain/', '谷雨时节', '客户自定义']) {
+    assert.equal(displayLabel(label), label)
+  }
+})
 
 test('place demo pages beside existing business pages without changing authoritative menus', () => {
   const config = sub('model_service_profile', '模型配置')

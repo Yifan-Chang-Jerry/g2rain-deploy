@@ -1,26 +1,12 @@
-// Adapt the pinned shell's branding, loaded menus, authenticated router and native tab panes.
-// Fail on unexpected upstream changes instead of silently producing a partial integration.
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { adapt } from './branding.mjs'
 
 const root = process.argv[2]
-function adapt(path, changes) {
-  const file = path === 'index.html' ? join(root, path) : join(root, 'src', path)
-  let source = readFileSync(file, 'utf8')
-  for (const [anchor, replacement] of changes) {
-    if (source.split(anchor).length !== 2)
-      throw new Error('Unexpected main-shell source: ' + path + ' / ' + anchor)
-    source = source.replace(anchor, replacement)
-  }
-  writeFileSync(file, source)
-}
 copyFileSync('src/pages.ts', join(root, 'src/platform/studio-pages.ts'))
 copyFileSync('shell/studio.ts', join(root, 'src/platform/studio.ts'))
 copyFileSync('shell/StudioFrame.vue', join(root, 'src/shell/pages/StudioFrame.vue'))
 
-for (const asset of ['brand.ts', 'china-telecom.png']) {
-  copyFileSync(join('src', asset), join(root, 'src/assets/brand', asset))
-}
 adapt('index.html', [
   ['<title>谷雨G2rain-控制台</title>', '<title>中国电信 · 控制台</title>'],
   ['<link rel="icon" type="image/png" href="/favicon.png" />', '<link rel="icon" href="data:," />'],
@@ -73,17 +59,43 @@ adapt('platform/studio.ts', [["'../src/pages.ts'", "'./studio-pages'"]])
 adapt('runtime/boot/page.boot.ts', [
   [
     "import { watch } from 'vue';",
-    "import { watch } from 'vue';\nimport { withStudioMenus } from '@platform/studio';",
+    "import { watch } from 'vue';\nimport { landingMenu, withStudioMenus } from '@platform/studio';",
   ],
+  [/    const homeMenu: MenuItem = \{[^}]+\};/, ''],
+  ['return [homeMenu, initMenu];', 'return [initMenu];'],
+  ['const defaultMenu = defaultMenus[0];', ''],
+  ['menuStore.setDefaultMenu(defaultMenu);', 'menuStore.setDefaultMenu(landingMenu(finalMenuList));'],
   ['const menuList = await getMenuList();', 'const menuList = withStudioMenus(await getMenuList());'],
+])
+// Keep the old SSO landing URL until the menu and any saved deep link are
+// resolved. Never insert a pinned page in front of a restored business tab.
+adapt('shell/layout/Sidebar.vue', [
+  [
+    "import { useRoute } from 'vue-router';",
+    `import { useRoute, useRouter } from 'vue-router';
+import { isDeepLinkLeavingGateway } from '@runtime/navigation/sub-app-redirect';
+import { isHomePath } from '@platform/studio';
+const router = useRouter();`,
+  ],
+  [
+    /watchEffect\(\(\) => \{[\s\S]*?\n\}\);/,
+    `watchEffect(() => {
+  if (!menuStore.initialized || !isHomePath(route.path)) return;
+  if (isDeepLinkLeavingGateway() || tabStore.activeTab?.isSubTab()) return;
+  const path = tabStore.activeTab?.routePath || menuStore.defaultMenu?.routePath;
+  if (path) void router.replace(path);
+});`,
+  ],
 ])
 // The shell registers demo routes before its async menu arrives. Restoring an
 // already matched route otherwise skips tab creation on refresh. Resolve only
 // actual demo menu items, after the normal login and menu checks have passed.
 adapt('runtime/navigation/sub-app-redirect.ts', [
+  [/function openHomeTab\(\): void \{[\s\S]*?\n\}/, ''],
+  ['  openHomeTab();\n', ''],
   [
     "import type { MenuItem } from '@platform/types';",
-    "import type { MenuItem } from '@platform/types';\nimport { studioSlug } from '@platform/studio';",
+    "import type { MenuItem } from '@platform/types';\nimport { isHomePath, studioSlug } from '@platform/studio';",
   ],
   [
     'let pending = consumeReturnUrl();',
@@ -92,25 +104,34 @@ adapt('runtime/navigation/sub-app-redirect.ts', [
     const target = pending || window.location.pathname;
     const rawPath = parseRedirectGateway(target)?.targetFullPath ?? target;
     const path = stripActiveRule(getContextPath(), splitPathAndSuffix(rawPath).pathname);
-    const item = findMainMenuItemByRoutePath(useMenuStore().menuItems, path);
-    if (item?.routePath && studioSlug(item.key)) {
-      openHomeTab();
+    const menu = useMenuStore();
+    const legacy = isHomePath(path);
+    const item = legacy ? menu.defaultMenu : findMainMenuItemByRoutePath(menu.menuItems, path);
+    if (item?.routePath && (legacy || studioSlug(item.key))) {
       pending = item.routePath;
     }
   }`,
   ],
 ])
+adapt('shell/index.ts', [["export { default as Workspace } from './pages/Workspace.vue';", '']])
 adapt('shell/route-map.ts', [
   [
     'import type { IRouteMap,',
     "import { studioEntries } from '@platform/studio';\nimport type { IRouteMap,",
   ],
   [
-    "  ['/home']: () => import('@/shell/pages/Workspace.vue'),",
-    `  ['/home']: () => import('@/shell/pages/Workspace.vue'),
-  ...Object.fromEntries(studioEntries.map(item => [
+    "  ['/']: () => import('@/shell/pages/Workspace.vue'),\n  ['/home']: () => import('@/shell/pages/Workspace.vue'),",
+    `  ...Object.fromEntries(studioEntries.map(item => [
     item.routePath, () => import('@/shell/pages/StudioFrame.vue'),
   ])),`,
+  ],
+  ["title: path === '/' || path === '/home' ? '首页' : '',", "title: '',"],
+  [
+    'return routes;',
+    `return [
+    { path: '/home', alias: '/', component: { render: () => null }, meta: { requiresAuth: true } },
+    ...routes,
+  ];`,
   ],
 ])
 adapt('shell/components/Menu.vue', [
@@ -166,6 +187,7 @@ const studioIcons: Record<string, typeof MenuIcon> = {
   ],
 ])
 adapt('shell/layout/TabBar.vue', [
+  ["router.push({ path: '/home' });", "router.replace({ path: '/home' });"],
   [
     `<template v-if="tab.type === 'main'">`,
     `<StudioFrame

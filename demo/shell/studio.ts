@@ -21,6 +21,33 @@ export function sharedWorkspace(key: string) {
   return group === 'ontology' || group === 'access' ? group : undefined
 }
 
+// Use an actual menu item so a native workflow entry or an unavailable demo
+// never causes an extra tab or routes to a screen outside the returned menu.
+export function landingMenu(menus: MenuItem[]): MenuItem {
+  const pages = menus.flatMap((menu) => menu.children ?? [menu])
+  const local = pages.filter((item) => item.type === 'main' && item.routePath && studioSlug(item.key))
+  const target =
+    local.find((item) => studioSlug(item.key) === 'workflow') ??
+    local[0] ??
+    pages.find((item) => item.type === 'main' && item.routePath === '/passport')
+  if (!target) throw new Error('未找到可用的控制台入口')
+  return target
+}
+
+export function isHomePath(path: string) {
+  return ['/', '/main', '/main/', '/home', '/home/', '/main/home', '/main/home/'].includes(path)
+}
+
+function withoutHome(menus: MenuItem[]): MenuItem[] {
+  return menus.flatMap((item) => {
+    if (item.children?.length) {
+      const children = withoutHome(item.children)
+      return children.length ? [{ ...item, children }] : []
+    }
+    return item.type === 'main' && isHomePath(item.routePath ?? '') ? [] : [item]
+  })
+}
+
 function isGroup(menu: MenuItem, code: string, title: string) {
   if (menu.type !== 'group') return false
   if (menu.menuCode === code || menu.title === title) return true
@@ -31,7 +58,7 @@ function isGroup(menu: MenuItem, code: string, title: string) {
 // Use the server's own group (including its key and translated title) wherever
 // available. Add only the demo links, never grant or replace a business page.
 export function withStudioMenus(menus: MenuItem[]): MenuItem[] {
-  const result = [...menus]
+  const result = withoutHome(menus)
   for (const group of groups) {
     let index = result.findIndex((item) => isGroup(item, group.code, group.title))
     const parent = result[index]
